@@ -1,0 +1,186 @@
+[gd_scene load_steps=20 format=3 uid="uid://d2nvx4s3l18o2"]
+
+[ext_resource type="Script" path="res://scripts/systems/level_root.gd" id="1_level_root"]
+[ext_resource type="Script" path="res://scripts/systems/enemy_spawn_point.gd" id="2_enemy_spawn"]
+
+[sub_resource type="StandardMaterial3D" id="Material_Ground"]
+albedo_color = Color(0.2, 0.2, 0.24, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Material_Wall"]
+albedo_color = Color(0.29, 0.27, 0.31, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Material_Scrap"]
+albedo_color = Color(0.22, 0.25, 0.25, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Material_Exit"]
+albedo_color = Color(0.12, 0.58, 0.28, 0.65)
+transparency = 1
+
+[sub_resource type="BoxMesh" id="Mesh_Ground"]
+size = Vector3(92, 0.18, 92)
+
+[sub_resource type="BoxShape3D" id="Shape_Ground"]
+size = Vector3(92, 0.18, 92)
+
+[sub_resource type="BoxMesh" id="Mesh_NorthSouthWall"]
+size = Vector3(92, 1.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_NorthSouthWall"]
+size = Vector3(92, 1.8, 0.8)
+
+[sub_resource type="BoxMesh" id="Mesh_EastWestWall"]
+size = Vector3(0.8, 1.8, 92)
+
+[sub_resource type="BoxShape3D" id="Shape_EastWestWall"]
+size = Vector3(0.8, 1.8, 92)
+
+[sub_resource type="BoxMesh" id="Mesh_BlockA"]
+size = Vector3(6.5, 1.3, 2.2)
+
+[sub_resource type="BoxShape3D" id="Shape_BlockA"]
+size = Vector3(6.5, 1.3, 2.2)
+
+[sub_resource type="BoxMesh" id="Mesh_BlockB"]
+size = Vector3(2.4, 1.3, 8)
+
+[sub_resource type="BoxShape3D" id="Shape_BlockB"]
+size = Vector3(2.4, 1.3, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_BlockC"]
+size = Vector3(8.5, 1, 1.3)
+
+[sub_resource type="BoxShape3D" id="Shape_BlockC"]
+size = Vector3(8.5, 1, 1.3)
+
+[sub_resource type="BoxMesh" id="Mesh_Exit"]
+size = Vector3(6.2, 0.25, 6.2)
+
+[sub_resource type="BoxShape3D" id="Shape_Exit"]
+size = Vector3(6.2, 0.25, 6.2)
+
+[node name="Level_02" type="Node3D"]
+script = ExtResource("1_level_root")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766044, -0.454519, 0.454519, 0, 0.707107, 0.707107, -0.642788, -0.541675, 0.541675, 0, 12, 0)
+light_energy = 2.25
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, 32)
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.09, 0)
+
+[node name="Visual" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_Ground")
+material_override = SubResource("Material_Ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("Shape_Ground")
+
+[node name="NorthWall" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.9, -46)
+
+[node name="Visual" type="MeshInstance3D" parent="NorthWall"]
+mesh = SubResource("Mesh_NorthSouthWall")
+material_override = SubResource("Material_Wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NorthWall"]
+shape = SubResource("Shape_NorthSouthWall")
+
+[node name="SouthWall" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.9, 46)
+
+[node name="Visual" type="MeshInstance3D" parent="SouthWall"]
+mesh = SubResource("Mesh_NorthSouthWall")
+material_override = SubResource("Material_Wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SouthWall"]
+shape = SubResource("Shape_NorthSouthWall")
+
+[node name="WestWall" type="StaticBody3D" parent="."]
+position = Vector3(-46, 0.9, 0)
+
+[node name="Visual" type="MeshInstance3D" parent="WestWall"]
+mesh = SubResource("Mesh_EastWestWall")
+material_override = SubResource("Material_Wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestWall"]
+shape = SubResource("Shape_EastWestWall")
+
+[node name="EastWall" type="StaticBody3D" parent="."]
+position = Vector3(46, 0.9, 0)
+
+[node name="Visual" type="MeshInstance3D" parent="EastWall"]
+mesh = SubResource("Mesh_EastWestWall")
+material_override = SubResource("Material_Wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastWall"]
+shape = SubResource("Shape_EastWestWall")
+
+[node name="BlockA" type="StaticBody3D" parent="."]
+position = Vector3(-4, 0.65, -12)
+
+[node name="Visual" type="MeshInstance3D" parent="BlockA"]
+mesh = SubResource("Mesh_BlockA")
+material_override = SubResource("Material_Scrap")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BlockA"]
+shape = SubResource("Shape_BlockA")
+
+[node name="BlockB" type="StaticBody3D" parent="."]
+position = Vector3(13, 0.65, 4)
+
+[node name="Visual" type="MeshInstance3D" parent="BlockB"]
+mesh = SubResource("Mesh_BlockB")
+material_override = SubResource("Material_Scrap")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BlockB"]
+shape = SubResource("Shape_BlockB")
+
+[node name="BlockC" type="StaticBody3D" parent="."]
+position = Vector3(-18, 0.5, 11)
+
+[node name="Visual" type="MeshInstance3D" parent="BlockC"]
+mesh = SubResource("Mesh_BlockC")
+material_override = SubResource("Material_Scrap")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BlockC"]
+shape = SubResource("Shape_BlockC")
+
+[node name="ExitArea" type="Area3D" parent="."]
+position = Vector3(33, 0.05, -35)
+
+[node name="Visual" type="MeshInstance3D" parent="ExitArea"]
+mesh = SubResource("Mesh_Exit")
+material_override = SubResource("Material_Exit")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ExitArea"]
+shape = SubResource("Shape_Exit")
+
+[node name="EnemySpawns" type="Node3D" parent="."]
+
+[node name="DroneSpawnA" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -15)
+script = ExtResource("2_enemy_spawn")
+enemy_id = "patrol_drone"
+
+[node name="DroneSpawnB" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, -19)
+script = ExtResource("2_enemy_spawn")
+enemy_id = "patrol_drone"
+
+[node name="SpiderSpawnA" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, 13)
+script = ExtResource("2_enemy_spawn")
+enemy_id = "hex_spider"
+
+[node name="SpiderSpawnB" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 9)
+script = ExtResource("2_enemy_spawn")
+enemy_id = "hex_spider"

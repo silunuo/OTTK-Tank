@@ -26,6 +26,7 @@ var fault_system: FaultSystem
 var gunner_panel: GunnerPanel
 var objective: ObjectiveBase
 var exit_area: Area3D
+var current_level_root: Node3D
 
 # ============================================================
 # 运行时状态
@@ -37,18 +38,7 @@ var _runtime_tree_created: bool = false
 var _systems_connected: bool = false
 var _failure_reason: String = ""
 var _victory_reason: String = ""
-var _levels := [
-	{
-		"name": "废弃车库外环",
-		"drone_positions": [Vector3(-12.0, 0.0, -13.0), Vector3(14.0, 0.0, -18.0)],
-		"spider_positions": []
-	},
-	{
-		"name": "荒原碎铁带",
-		"drone_positions": [Vector3(-14.0, 0.0, -15.0), Vector3(17.0, 0.0, -19.0)],
-		"spider_positions": [Vector3(-8.0, 0.0, 13.0), Vector3(11.0, 0.0, 9.0)]
-	}
-]
+var _level_ids: Array[String] = []
 
 # ============================================================
 # 生命周期
@@ -120,6 +110,7 @@ func _on_loading_csv_state_entered() -> void:
 		_send_state_event(&"csv_load_failed")
 		return
 	if csv_registry.load_all():
+		_refresh_level_ids()
 		_send_state_event(&"csv_loaded")
 	else:
 		_failure_reason = csv_registry.last_error
@@ -255,22 +246,6 @@ func _create_camera_and_light() -> void:
 	camera.size = 43.0
 	world_root.add_child(camera)
 
-	var light := DirectionalLight3D.new()
-	light.name = "SunLight"
-	light.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
-	light.light_energy = 1.8
-	world_root.add_child(light)
-
-	var ambient := WorldEnvironment.new()
-	ambient.name = "WorldEnvironment"
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.12, 0.15, 0.17)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.45, 0.48, 0.52)
-	ambient.environment = environment
-	world_root.add_child(ambient)
-
 
 func _create_tank_and_systems() -> void:
 	tank = TankController.new()
@@ -325,74 +300,109 @@ func _connect_systems() -> void:
 # ============================================================
 
 func _load_level(level_index: int) -> bool:
-	current_level_index = clampi(level_index, 0, _levels.size() - 1)
+	if _level_ids.is_empty():
+		_failure_reason = "level_settings.csv 没有关卡"
+		return false
+	current_level_index = clampi(level_index, 0, _level_ids.size() - 1)
 	_failure_reason = ""
 	_victory_reason = ""
 	_clear_node(arena)
 	_clear_node(projectile_container)
 	_clear_node(enemy_container)
+	current_level_root = null
 	if objective != null:
 		objective.queue_free()
 		objective = null
 
-	_build_arena()
-	_reset_player_state()
-	_spawn_level_enemies(_levels[current_level_index])
-	_create_objective(_levels[current_level_index])
-	gunner_panel.objective_label = "%s - 到达终点" % _levels[current_level_index]["name"]
+	var level_id := _level_ids[current_level_index]
+	var level_record := csv_registry.get_row("level_settings", level_id)
+	var scene_path := csv_registry.get_string(level_record, "scene_path")
+	var level_scene := load(scene_path) as PackedScene
+	if level_scene == null:
+		_failure_reason = "关卡场景无法加载: %s" % scene_path
+		return false
+	current_level_root = level_scene.instantiate() as Node3D
+	if current_level_root == null or not current_level_root.has_method("get_player_spawn") or not current_level_root.has_method("get_exit_area"):
+		_failure_reason = "关卡根节点缺少 LevelRoot: %s" % scene_path
+		return false
+	arena.add_child(current_level_root)
+	_apply_level_settings(level_record)
+	_reset_player_state(current_level_root.call("get_player_spawn") as Marker3D)
+	_spawn_level_enemies_from_scene()
+	_create_objective()
+	gunner_panel.objective_label = "%s - 到达终点" % level_id
 	gunner_panel.clear_result()
 	return true
 
 
-func _build_arena() -> void:
-	ProceduralVisuals.add_static_box(arena, "Ground", Vector3(76.0, 0.18, 76.0), Vector3(0.0, -0.09, 0.0), Color(0.18, 0.21, 0.17))
-	ProceduralVisuals.add_static_box(arena, "NorthWall", Vector3(76.0, 1.8, 0.8), Vector3(0.0, 0.9, -38.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "SouthWall", Vector3(76.0, 1.8, 0.8), Vector3(0.0, 0.9, 38.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "WestWall", Vector3(0.8, 1.8, 76.0), Vector3(-38.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "EastWall", Vector3(0.8, 1.8, 76.0), Vector3(38.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
-
-	ProceduralVisuals.add_static_box(arena, "WreckA", Vector3(7.2, 1.0, 1.6), Vector3(-11.0, 0.5, -5.5), Color(0.26, 0.22, 0.18))
-	ProceduralVisuals.add_static_box(arena, "WreckB", Vector3(2.2, 1.2, 6.2), Vector3(9.0, 0.6, 6.5), Color(0.20, 0.23, 0.24))
-	ProceduralVisuals.add_static_box(arena, "ConcreteBlock", Vector3(5.0, 1.5, 2.6), Vector3(1.0, 0.75, -17.0), Color(0.33, 0.34, 0.32))
-	ProceduralVisuals.add_static_box(arena, "ScrapLine", Vector3(8.5, 1.0, 1.3), Vector3(18.0, 0.5, -4.0), Color(0.24, 0.25, 0.21))
-
-	exit_area = ProceduralVisuals.add_area_box(arena, "ExitArea", Vector3(5.8, 0.25, 5.8), Vector3(27.0, 0.05, -30.0), Color(0.1, 0.55, 0.22, 0.55))
+func _refresh_level_ids() -> void:
+	_level_ids.clear()
+	for record in csv_registry.get_rows("level_settings"):
+		var level_id := csv_registry.get_string(record as Dictionary, "level_id")
+		if level_id != "":
+			_level_ids.append(level_id)
 
 
-func _reset_player_state() -> void:
+func _apply_level_settings(level_record: Dictionary) -> void:
+	if camera != null:
+		camera.size = csv_registry.get_float(level_record, "camera_size", camera.size)
+	var environment_node: WorldEnvironment = current_level_root.call("get_world_environment") as WorldEnvironment
+	if environment_node != null:
+		var environment: Environment = environment_node.environment
+		if environment == null:
+			environment = Environment.new()
+			environment_node.environment = environment
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = Color(
+			csv_registry.get_float(level_record, "sky_color_r", 0.3),
+			csv_registry.get_float(level_record, "sky_color_g", 0.4),
+			csv_registry.get_float(level_record, "sky_color_b", 0.5)
+		)
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_energy = csv_registry.get_float(level_record, "ambient_energy", 0.5)
+		environment.fog_enabled = csv_registry.get_bool(level_record, "fog_enabled", false)
+		environment.fog_density = csv_registry.get_float(level_record, "fog_density", 0.0)
+	var sun: DirectionalLight3D = current_level_root.call("get_sun_light") as DirectionalLight3D
+	if sun != null:
+		sun.light_energy = csv_registry.get_float(level_record, "sun_energy", sun.light_energy)
+
+
+func _reset_player_state(spawn_marker: Marker3D) -> void:
 	var spawn := Transform3D(Basis.IDENTITY, Vector3(-27.0, 0.0, 27.0))
+	if spawn_marker != null:
+		spawn = spawn_marker.global_transform
 	tank.reset_runtime_state(spawn)
 	turret.reset_runtime_state()
 	ammo_system.reset_runtime_state()
 	fault_system.reset_runtime_state()
 
 
-func _spawn_level_enemies(level_data: Dictionary) -> void:
-	for position in level_data["drone_positions"]:
-		_spawn_patrol_drone(position)
-	for position in level_data["spider_positions"]:
-		_spawn_hex_spider(position)
+func _spawn_level_enemies_from_scene() -> void:
+	for spawn_data in current_level_root.call("get_enemy_spawns"):
+		var enemy_id := str(spawn_data.get("enemy_id", ""))
+		var position: Vector3 = spawn_data.get("position", Vector3.ZERO)
+		var rotation_y := float(spawn_data.get("rotation_y", 0.0))
+		_spawn_enemy(enemy_id, position, rotation_y)
 
 
-func _spawn_patrol_drone(position: Vector3) -> void:
-	var enemy := PatrolDrone.new()
-	enemy.name = "PatrolDrone"
-	enemy.setup(csv_registry.make_enemy_data("patrol_drone"), tank, projectile_container)
+func _spawn_enemy(enemy_id: String, position: Vector3, rotation_y: float) -> void:
+	var enemy: EnemyBase
+	match enemy_id:
+		"hex_spider":
+			enemy = HexSpider.new()
+			enemy.name = "HexSpider"
+		_:
+			enemy = PatrolDrone.new()
+			enemy.name = "PatrolDrone"
+	enemy.setup(csv_registry.make_enemy_data(enemy_id), tank, projectile_container)
 	enemy_container.add_child(enemy)
 	enemy.global_position = position
+	enemy.rotation.y = rotation_y
 	enemy.died.connect(_on_enemy_died)
 
 
-func _spawn_hex_spider(position: Vector3) -> void:
-	var enemy := HexSpider.new()
-	enemy.name = "HexSpider"
-	enemy.setup(csv_registry.make_enemy_data("hex_spider"), tank, projectile_container)
-	enemy_container.add_child(enemy)
-	enemy.global_position = position
-	enemy.died.connect(_on_enemy_died)
-
-
-func _create_objective(_level_data: Dictionary) -> void:
+func _create_objective() -> void:
+	exit_area = current_level_root.call("get_exit_area") as Area3D
 	objective = ReachExitObjective.new()
 	objective.name = "ReachExitObjective"
 	add_child(objective)
@@ -450,7 +460,7 @@ func _spawn_big_explosion(position: Vector3) -> void:
 func _check_boundary_failure() -> void:
 	if tank == null:
 		return
-	if absf(tank.global_position.x) > 40.0 or absf(tank.global_position.z) > 40.0:
+	if absf(tank.global_position.x) > 48.0 or absf(tank.global_position.z) > 48.0:
 		_fail("离开关卡边界")
 
 
@@ -458,7 +468,7 @@ func _read_global_debug_inputs() -> void:
 	if Input.is_action_just_pressed("debug_restart"):
 		_send_state_event(&"restart")
 	if Input.is_action_just_pressed("debug_next_level"):
-		current_level_index = (current_level_index + 1) % _levels.size()
+		current_level_index = (current_level_index + 1) % max(_level_ids.size(), 1)
 		_send_state_event(&"next_level")
 
 # ============================================================
