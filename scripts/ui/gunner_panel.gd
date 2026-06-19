@@ -132,7 +132,7 @@ func _build_ui() -> void:
 	_add_function_button(button_grid, "1 强制冷却", func() -> void: ammo_system.force_cooldown())
 	_add_function_button(button_grid, "2 超压开火", func() -> void: ammo_system.enable_overpressure())
 	_add_function_button(button_grid, "3 快速装填", func() -> void: ammo_system.enable_quick_reload())
-	_add_function_button(button_grid, "4 紧急检修", func() -> void: pass)
+	_add_function_button(button_grid, "4 紧急检修", _on_repair_button_pressed)
 	_add_function_button(button_grid, "5 炮塔稳定", func() -> void: turret.apply_turret_stabilize(1.5))
 	_add_function_button(button_grid, "6 排膛", func() -> void: ammo_system.clear_jam())
 
@@ -258,3 +258,7 @@ func _on_repair_changed(target: String, progress: float, active: bool) -> void:
 	if not active:
 		return
 	fault_label.text = "检修: %s %.0f%%" % [target, progress * 100.0]
+
+
+func _on_repair_button_pressed() -> void:
+	fault_label.text = "按住 U 检修"
