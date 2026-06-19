@@ -111,6 +111,7 @@ func _scan_enemies() -> void:
 			"y": 0.52 + randf_range(-0.14, 0.14),
 			"size": point_size,
 			"noise": noise,
+			"kind": str(signature.get("kind", "enemy")),
 			"attached": bool(signature.get("attached", false)),
 			"threat": float(signature.get("threat", 1.0))
 		})
@@ -165,14 +166,43 @@ func _draw() -> void:
 		var px := float(point["x"]) * size.x + randf_range(-float(point["noise"]), float(point["noise"]))
 		var py := float(point["y"]) * size.y + randf_range(-float(point["noise"]), float(point["noise"]))
 		var point_size := float(point["size"])
-		var color := Color(1.0, 0.05, 0.02)
-		if bool(point["attached"]):
-			color = Color(1.0, 0.35, 0.05)
-		draw_circle(Vector2(px, py), point_size * 0.5, color)
-		draw_arc(Vector2(px, py), point_size * float(point["threat"]), 0.0, TAU, 24, Color(1.0, 0.12, 0.06, 0.45), 1.5)
+		var kind := str(point.get("kind", "enemy"))
+		var attached := bool(point["attached"])
+		var center := Vector2(px, py)
+		var color := _get_point_color(kind, attached)
+		if kind == "spider":
+			_draw_spider_point(center, point_size, float(point["threat"]), color, attached)
+		else:
+			draw_circle(center, point_size * 0.5, color)
+			draw_arc(center, point_size * float(point["threat"]), 0.0, TAU, 24, Color(1.0, 0.12, 0.06, 0.45), 1.5)
 
 	if _obstruction_amount > 0.0:
 		var block_width := size.x * _obstruction_amount
 		draw_rect(Rect2(Vector2((size.x - block_width) * 0.5, 0.0), Vector2(block_width, size.y)), Color(0.0, 0.0, 0.0, 0.76), true)
 
 	draw_rect(rect, Color(0.24, 0.32, 0.28), false, 2.0)
+
+
+## 根据敌人类型和贴车状态选择火控点颜色
+func _get_point_color(kind: String, attached: bool) -> Color:
+	if kind == "spider":
+		return Color(1.0, 0.34, 0.03, 0.95) if attached else Color(1.0, 0.22, 0.04, 0.9)
+	return Color(1.0, 0.35, 0.05, 0.92) if attached else Color(1.0, 0.05, 0.02, 0.88)
+
+
+## 用六边点和脉冲圈表现蜘蛛威胁
+func _draw_spider_point(center: Vector2, point_size: float, threat: float, color: Color, attached: bool) -> void:
+	var radius := point_size * (0.68 if attached else 0.56)
+	var vertices := PackedVector2Array()
+	for index in range(6):
+		var angle := TAU * float(index) / 6.0 + PI * 0.16
+		vertices.append(center + Vector2(cos(angle), sin(angle)) * radius)
+
+	draw_colored_polygon(vertices, color)
+	draw_circle(center, point_size * 0.18, Color(1.0, 0.9, 0.26, 0.95))
+
+	var pulse := 0.78 + 0.22 * sin(float(Time.get_ticks_msec()) / 95.0)
+	var ring_color := Color(1.0, 0.18, 0.02, 0.68)
+	draw_arc(center, point_size * threat * (1.1 + pulse * 0.18), 0.0, TAU, 32, ring_color, 2.3)
+	if attached:
+		draw_arc(center, point_size * threat * 1.55, -PI * 0.2, PI * 1.2, 24, Color(1.0, 0.56, 0.06, 0.75), 3.0)
