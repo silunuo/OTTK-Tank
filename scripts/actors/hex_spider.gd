@@ -16,6 +16,9 @@ var attached: bool = false
 
 var _attach_side: Vector3 = Vector3.RIGHT
 var _leg_roots: Array[Node3D] = []
+var _upper_joints: Array[Node3D] = []
+var _lower_joints: Array[Node3D] = []
+var _foot_joints: Array[Node3D] = []
 var _leg_base_angles: Array[float] = []
 var _walk_phase: float = 0.0
 
@@ -25,21 +28,46 @@ var _walk_phase: float = 0.0
 
 func _build_runtime_nodes() -> void:
 	if not has_node("Visual"):
+		_leg_roots.clear()
+		_upper_joints.clear()
+		_lower_joints.clear()
+		_foot_joints.clear()
+		_leg_base_angles.clear()
 		var visual := Node3D.new()
 		visual.name = "Visual"
+		visual.scale = Vector3.ONE * (data.body_scale if data != null else 1.0)
 		add_child(visual)
 		ProceduralVisuals.add_cylinder(visual, "Core", 0.58, 0.34, Vector3(0.0, 0.38, 0.0), Color(0.36, 0.03, 0.08), 6)
 		ProceduralVisuals.add_cylinder(visual, "EyeCluster", 0.18, 0.12, Vector3(0.0, 0.62, -0.38), Color(1.0, 0.25, 0.05), 6)
 		for index in range(6):
 			var angle := TAU * float(index) / 6.0
 			var leg_root := Node3D.new()
-			leg_root.name = "LegRoot%d" % index
+			leg_root.name = "HipRoot%d" % index
 			leg_root.position = Vector3(cos(angle) * 0.42, 0.31, sin(angle) * 0.42)
 			leg_root.rotation.y = -angle
 			visual.add_child(leg_root)
-			ProceduralVisuals.add_box(leg_root, "UpperLeg", Vector3(0.62, 0.10, 0.10), Vector3(0.34, 0.0, 0.0), Color(0.12, 0.025, 0.035))
-			ProceduralVisuals.add_box(leg_root, "LowerLeg", Vector3(0.52, 0.08, 0.08), Vector3(0.86, -0.08, 0.0), Color(0.18, 0.035, 0.045))
+
+			var upper_joint := Node3D.new()
+			upper_joint.name = "UpperJoint"
+			leg_root.add_child(upper_joint)
+			ProceduralVisuals.add_box(upper_joint, "UpperLeg", Vector3(0.56, 0.11, 0.11), Vector3(0.28, 0.0, 0.0), Color(0.12, 0.025, 0.035))
+
+			var lower_joint := Node3D.new()
+			lower_joint.name = "LowerJoint"
+			lower_joint.position = Vector3(0.55, -0.03, 0.0)
+			upper_joint.add_child(lower_joint)
+			ProceduralVisuals.add_box(lower_joint, "LowerLeg", Vector3(0.48, 0.09, 0.09), Vector3(0.24, -0.03, 0.0), Color(0.18, 0.035, 0.045))
+
+			var foot_joint := Node3D.new()
+			foot_joint.name = "Foot"
+			foot_joint.position = Vector3(0.50, -0.12, 0.0)
+			lower_joint.add_child(foot_joint)
+			ProceduralVisuals.add_box(foot_joint, "FootPad", Vector3(0.22, 0.08, 0.18), Vector3(0.08, -0.02, 0.0), Color(0.08, 0.015, 0.02))
+
 			_leg_roots.append(leg_root)
+			_upper_joints.append(upper_joint)
+			_lower_joints.append(lower_joint)
+			_foot_joints.append(foot_joint)
 			_leg_base_angles.append(-angle)
 	if not has_node("CollisionShape3D"):
 		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(1.25, 0.65, 1.25), Vector3(0.0, 0.35, 0.0))
@@ -98,12 +126,20 @@ func _animate_legs(delta: float, moving: bool, attached_mode: bool) -> void:
 	_walk_phase += delta * phase_speed * speed_ratio
 	for index in range(_leg_roots.size()):
 		var root := _leg_roots[index]
+		var upper := _upper_joints[index]
+		var lower := _lower_joints[index]
+		var foot := _foot_joints[index]
 		var base_angle := _leg_base_angles[index]
 		var side_phase := PI if index % 2 == 0 else 0.0
 		var swing := sin(_walk_phase + side_phase) * (0.38 if attached_mode else 0.24)
-		var lift := sin(_walk_phase * 2.0 + side_phase) * (0.12 if attached_mode else 0.07)
+		var lift_wave := sin(_walk_phase * 2.0 + side_phase)
+		var lift := lift_wave * (0.22 if attached_mode else 0.14)
+		var step_height := maxf(lift_wave, 0.0) * (0.16 if attached_mode else 0.09)
 		root.rotation.y = base_angle + swing
-		root.rotation.x = lift
+		root.rotation.x = lift * 0.35
+		upper.rotation.z = -0.24 + lift
+		lower.rotation.z = 0.58 - lift * 1.45
+		foot.position.y = -0.12 + step_height
 
 
 func get_fire_control_signature() -> Dictionary:

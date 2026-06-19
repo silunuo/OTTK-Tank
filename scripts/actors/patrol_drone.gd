@@ -24,6 +24,7 @@ func _build_runtime_nodes() -> void:
 	if not has_node("Visual"):
 		var visual := Node3D.new()
 		visual.name = "Visual"
+		visual.scale = Vector3.ONE * (data.body_scale if data != null else 1.0)
 		add_child(visual)
 		ProceduralVisuals.add_box(visual, "Body", Vector3(1.85, 0.45, 2.25), Vector3(0.0, 0.38, 0.0), Color(0.30, 0.34, 0.38))
 		ProceduralVisuals.add_box(visual, "FrontPlate", Vector3(1.25, 0.28, 0.42), Vector3(0.0, 0.48, -1.26), Color(0.46, 0.12, 0.10))
