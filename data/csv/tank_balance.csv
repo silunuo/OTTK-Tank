@@ -1,0 +1,2 @@
+id,max_speed,acceleration,reverse_speed,brake_force,turn_rate_deg,drift_turn_rate_bonus,drift_speed_threshold,drift_turn_threshold,drift_stability_loss,stability_recover,tank_hp_max,energy_max,energy_auto_regen,engine_heat_gain,engine_heat_cool,cannon_heat_cool
+default,18,22,9,30,95,0.45,0.7,0.6,25,30,220,100,3,4,6,8

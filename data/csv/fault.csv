@@ -1,0 +1,9 @@
+component,level,display_name,speed_multiplier,acceleration_multiplier,energy_multiplier,turret_multiplier,repair_duration,damage_chance_bonus
+track,1,履带轻故障,0.88,1,1,1,2.0,0.08
+track,2,履带中故障,0.75,1,1,1,3.0,0.12
+engine,1,引擎轻故障,1,0.85,1,1,2.0,0.08
+engine,2,引擎中故障,1,0.75,0.7,1,3.0,0.12
+turret,1,炮塔轻故障,1,1,1,0.85,2.0,0.08
+turret,2,炮塔中故障,1,1,1,0.65,3.0,0.12
+fire_control,1,火控轻故障,1,1,1,1,2.0,0.08
+fire_control,2,火控中故障,1,1,1,1,3.0,0.12

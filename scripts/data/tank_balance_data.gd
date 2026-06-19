@@ -50,3 +50,12 @@ extends Resource
 
 ## 能量自动恢复速度
 @export var energy_auto_regen: float = 3.0
+
+## 按速度累计引擎热量的倍率
+@export var engine_heat_gain: float = 4.0
+
+## 引擎自然冷却速度
+@export var engine_heat_cool: float = 6.0
+
+## 炮管自然冷却速度
+@export var cannon_heat_cool: float = 8.0

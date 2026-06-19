@@ -1,0 +1,3 @@
+id,display_name,hp,move_speed,attack_damage,attack_interval,detection_range,fire_control_size_bias,threat,body_scale,hit_flash_time,death_debris_time
+patrol_drone,巡逻无人车,48,5.6,5,3.4,40,0.95,0.95,1.0,0.16,1.1
+hex_spider,六角蜘蛛,18,8.4,2.2,0.25,36,0.8,1.1,1.0,0.12,0.8

@@ -1,0 +1,4 @@
+id,display_name,damage,projectile_speed,blast_radius,pellet_count,spread_angle,recoil,heat,reload_difficulty,impact_effect_scale,impact_effect_time
+ap,穿甲弹,38,34,0,1,0,0.55,12,1.0,1.05,0.28
+he,高爆弹,28,26,4.8,1,0,0.8,18,1.25,2.7,0.34
+shotgun,霰弹,9,25,0,8,22,0.45,15,1.18,0.7,0.16

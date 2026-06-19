@@ -37,3 +37,9 @@ extends Resource
 
 ## 装填难度倍率，越高成功区越窄
 @export var reload_difficulty: float = 1.0
+
+## 命中特效世界尺寸倍率，来自 CSV
+@export var impact_effect_scale: float = 1.0
+
+## 命中特效播放时长，单位为秒
+@export var impact_effect_time: float = 0.28

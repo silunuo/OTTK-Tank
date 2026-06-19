@@ -1,0 +1,7 @@
+id,duration,color_r,color_g,color_b,scale,screen_jitter,ui_text
+hit,0.55,1,0.25,0.08,1.0,2.0,命中
+kill,0.8,1,0.08,0.04,1.35,4.0,击毁
+dry_fire,0.4,1,0.52,0.08,1.0,1.0,空膛
+reload_fail,0.6,1,0.22,0.08,1.0,3.0,装填失败
+infusion,0.45,0.46,0.86,1,1.0,6.0,灌注成功
+button,0.35,0.8,0.9,1,1.0,0,功能启动

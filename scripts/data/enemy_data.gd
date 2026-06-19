@@ -11,6 +11,9 @@ extends Resource
 ## 敌人内部 ID
 @export var id: String = "patrol_drone"
 
+## UI 显示名
+@export var display_name: String = "敌人"
+
 ## 初始血量
 @export var hp: float = 60.0
 
@@ -28,3 +31,15 @@ extends Resource
 
 ## 火控舷窗红点大小修正
 @export var fire_control_size_bias: float = 1.0
+
+## 火控舷窗威胁圈倍率
+@export var threat: float = 1.0
+
+## 程序化模型缩放倍率
+@export var body_scale: float = 1.0
+
+## 受击闪色持续时间
+@export var hit_flash_time: float = 0.14
+
+## 死亡残骸保留时间
+@export var death_debris_time: float = 0.8
