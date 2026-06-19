@@ -32,8 +32,10 @@ var queue_label: Label
 var status_label: Label
 var fault_label: Label
 var debug_label: Label
+var event_label: Label
 var failure_label: Label
 var _ui_built: bool = false
+var _event_timer: float = 0.0
 
 # ============================================================
 # 生命周期
@@ -43,7 +45,8 @@ func _ready() -> void:
 	_build_ui()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_event_timer(delta)
 	if tank == null:
 		return
 	_update_status_text()
@@ -95,80 +98,145 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 1.0
 	add_child(panel)
 
+	var margin := MarginContainer.new()
+	margin.name = "ConsoleMargin"
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	panel.add_child(margin)
+
 	var root := VBoxContainer.new()
 	root.name = "ConsoleLayout"
-	root.add_theme_constant_override("separation", 6)
-	panel.add_child(root)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 8)
+	margin.add_child(root)
+
+	var fire_section := _make_section(root, "FireControlSection", "火控舷窗")
 
 	fire_control = FireControlWindow.new()
 	fire_control.name = "FireControlWindow"
-	fire_control.custom_minimum_size = Vector2(0.0, 160.0)
-	root.add_child(fire_control)
+	fire_control.custom_minimum_size = Vector2(0.0, 250.0)
+	fire_section.add_child(fire_control)
+
+	var ammo_section := _make_section(root, "AmmoSection", "弹药 / 装填")
 
 	queue_label = _make_label("队列: 空 / 空 / 空")
-	root.add_child(queue_label)
+	ammo_section.add_child(queue_label)
 
 	reload_bar = ReloadBarView.new()
 	reload_bar.name = "ReloadBar"
-	reload_bar.custom_minimum_size = Vector2(0.0, 32.0)
-	root.add_child(reload_bar)
+	reload_bar.custom_minimum_size = Vector2(0.0, 34.0)
+	ammo_section.add_child(reload_bar)
 
-	hp_bar = _make_bar("HP", root)
-	engine_heat_bar = _make_bar("引擎热量", root)
-	cannon_heat_bar = _make_bar("炮管热量", root)
-	stability_bar = _make_bar("稳定度", root)
-	energy_bar = _make_bar("能量", root)
+	var status_section := _make_section(root, "StatusSection", "车辆状态")
+	var status_grid := GridContainer.new()
+	status_grid.name = "StatusGrid"
+	status_grid.columns = 2
+	status_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_grid.add_theme_constant_override("h_separation", 8)
+	status_grid.add_theme_constant_override("v_separation", 4)
+	status_section.add_child(status_grid)
+
+	hp_bar = _make_bar("血量", status_grid)
+	engine_heat_bar = _make_bar("引擎热量", status_grid)
+	cannon_heat_bar = _make_bar("炮管热量", status_grid)
+	stability_bar = _make_bar("稳定度", status_grid)
+	energy_bar = _make_bar("能量", status_grid)
 
 	status_label = _make_label("")
-	root.add_child(status_label)
+	status_label.add_theme_font_size_override("font_size", 13)
+	status_section.add_child(status_label)
+
+	debug_label = _make_label("")
+	debug_label.add_theme_font_size_override("font_size", 12)
+	debug_label.add_theme_color_override("font_color", Color(0.66, 0.74, 0.72))
+	status_section.add_child(debug_label)
+
+	var function_section := _make_section(root, "FunctionSection", "故障 / 功能")
 
 	fault_label = _make_label("故障: 无")
-	root.add_child(fault_label)
+	function_section.add_child(fault_label)
 
 	var button_grid := GridContainer.new()
 	button_grid.name = "FunctionPanel"
-	button_grid.columns = 2
-	root.add_child(button_grid)
-	_add_function_button(button_grid, "1 强制冷却", func() -> void: ammo_system.force_cooldown())
-	_add_function_button(button_grid, "2 超压开火", func() -> void: ammo_system.enable_overpressure())
-	_add_function_button(button_grid, "3 快速装填", func() -> void: ammo_system.enable_quick_reload())
-	_add_function_button(button_grid, "4 紧急检修", _on_repair_button_pressed)
-	_add_function_button(button_grid, "5 炮塔稳定", func() -> void: turret.apply_turret_stabilize(1.5))
+	button_grid.columns = 3
+	button_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button_grid.add_theme_constant_override("h_separation", 6)
+	button_grid.add_theme_constant_override("v_separation", 6)
+	function_section.add_child(button_grid)
+	_add_function_button(button_grid, "1 冷却", func() -> void: ammo_system.force_cooldown())
+	_add_function_button(button_grid, "2 超压", func() -> void: ammo_system.enable_overpressure())
+	_add_function_button(button_grid, "3 快装", func() -> void: ammo_system.enable_quick_reload())
+	_add_function_button(button_grid, "4 检修", _on_repair_button_pressed)
+	_add_function_button(button_grid, "5 稳定", func() -> void: turret.apply_turret_stabilize(1.5))
 	_add_function_button(button_grid, "6 排膛", func() -> void: ammo_system.clear_jam())
 
-	var red_button := Button.new()
-	red_button.name = "RedSelfDestructButton"
-	red_button.text = "后备隐藏能源"
-	red_button.custom_minimum_size = Vector2(0.0, 42.0)
-	red_button.add_theme_color_override("font_color", Color.WHITE)
-	red_button.pressed.connect(func() -> void: emit_signal("red_self_destruct_pressed"))
-	root.add_child(red_button)
+	var spacer := Control.new()
+	spacer.name = "ConsoleSpacer"
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(spacer)
+
+	event_label = _make_label("")
+	event_label.name = "EventHint"
+	event_label.custom_minimum_size = Vector2(0.0, 28.0)
+	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	event_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	event_label.add_theme_font_size_override("font_size", 18)
+	event_label.add_theme_color_override("font_color", Color(0.9, 0.96, 1.0))
+	root.add_child(event_label)
 
 	failure_label = _make_label("")
+	failure_label.name = "ResultLabel"
+	failure_label.custom_minimum_size = Vector2(0.0, 74.0)
 	failure_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	failure_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	failure_label.add_theme_font_size_override("font_size", 56)
 	failure_label.add_theme_color_override("font_color", Color(1.0, 0.02, 0.0))
 	root.add_child(failure_label)
 
-	debug_label = _make_label("")
-	debug_label.add_theme_font_size_override("font_size", 12)
-	root.add_child(debug_label)
+	var red_button := Button.new()
+	red_button.name = "RedSelfDestructButton"
+	red_button.text = "后备隐藏能源"
+	red_button.custom_minimum_size = Vector2(0.0, 56.0)
+	red_button.add_theme_color_override("font_color", Color.WHITE)
+	red_button.pressed.connect(func() -> void: emit_signal("red_self_destruct_pressed"))
+	root.add_child(red_button)
+
+
+func _make_section(root: VBoxContainer, section_name: String, title: String) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.name = section_name
+	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	section.add_theme_constant_override("separation", 4)
+	root.add_child(section)
+
+	var title_label := _make_label(title)
+	title_label.add_theme_font_size_override("font_size", 14)
+	title_label.add_theme_color_override("font_color", Color(0.72, 0.82, 0.78))
+	section.add_child(title_label)
+	return section
 
 
 func _make_label(text_value: String) -> Label:
 	var label := Label.new()
 	label.text = text_value
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 
-func _make_bar(label_text: String, root: VBoxContainer) -> ProgressBar:
+func _make_bar(label_text: String, root: Container) -> ProgressBar:
 	var label := _make_label(label_text)
+	label.custom_minimum_size = Vector2(76.0, 0.0)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	root.add_child(label)
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 100.0
 	bar.value = 100.0
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.custom_minimum_size = Vector2(0.0, 18.0)
 	root.add_child(bar)
 	return bar
@@ -177,7 +245,8 @@ func _make_bar(label_text: String, root: VBoxContainer) -> ProgressBar:
 func _add_function_button(root: GridContainer, text_value: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size = Vector2(0.0, 30.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0.0, 32.0)
 	button.pressed.connect(callback)
 	root.add_child(button)
 
@@ -219,8 +288,25 @@ func show_result(text_value: String, color: Color) -> void:
 	failure_label.add_theme_color_override("font_color", color)
 
 
+## 显示炮手区短事件，开火、空膛、命中和装填失败都会复用
+func show_event(text_value: String, color: Color = Color(0.9, 0.96, 1.0), duration: float = 1.4) -> void:
+	if event_label == null:
+		return
+	event_label.text = text_value
+	event_label.add_theme_color_override("font_color", color)
+	_event_timer = duration
+
+
 func clear_result() -> void:
 	failure_label.text = ""
+
+
+func _update_event_timer(delta: float) -> void:
+	if event_label == null or _event_timer <= 0.0:
+		return
+	_event_timer = maxf(_event_timer - delta, 0.0)
+	if _event_timer <= 0.0:
+		event_label.text = ""
 
 
 # ============================================================
