@@ -26,6 +26,9 @@ signal destroyed(reason: String)
 ## 发生明显碰撞时发出，炮手 UI 用它制造抖动
 signal impact_event(power: float)
 
+## 坦克受到伤害时发出，故障系统用它计算故障概率
+signal damage_taken(amount: float, source_tag: String)
+
 # ============================================================
 # 配置参数
 # ============================================================
@@ -272,10 +275,17 @@ func apply_recoil(recoil_strength: float, turret_forward: Vector3) -> void:
 func apply_damage(amount: float, reason: String = "受击") -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
+	var real_damage := minf(amount, hp)
 	hp = maxf(hp - amount, 0.0)
+	emit_signal("damage_taken", real_damage, reason)
 	emit_signal("hp_changed", hp, balance_data.tank_hp_max)
 	if hp <= 0.0:
 		emit_signal("destroyed", reason)
+
+
+## Projectile 命中坦克时调用
+func take_damage(amount: float, _infusion: String = "none", _source: Node = null) -> void:
+	apply_damage(amount, "enemy")
 
 
 ## 消耗共用能量，成功时返回 true

@@ -120,14 +120,27 @@ func _raycast_step(from: Vector3, to: Vector3) -> Dictionary:
 
 
 func _impact(collider: Object) -> void:
-	if collider != null and collider.has_method("take_damage"):
-		collider.take_damage(damage, infusion, self)
+	var damage_target := _resolve_damage_target(collider)
+	if damage_target != null:
+		damage_target.take_damage(damage, infusion, self)
 
 	if blast_radius > 0.0:
 		_apply_blast_damage()
 
 	_spawn_impact_flash()
 	queue_free()
+
+
+func _resolve_damage_target(collider: Object) -> Object:
+	if collider == null:
+		return null
+	if collider.has_method("take_damage"):
+		return collider
+	if collider is Node:
+		var parent := collider.get_parent()
+		if parent != null and parent.has_method("take_damage"):
+			return parent
+	return null
 
 
 func _apply_blast_damage() -> void:
