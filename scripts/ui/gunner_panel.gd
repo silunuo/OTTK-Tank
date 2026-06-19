@@ -1,0 +1,254 @@
+## GunnerPanel - 右侧炮手控制台
+## 负责: 创建火控舷窗、弹药队列、装填条、状态表、功能按钮、大红键和调试文本
+## 路径: res://scripts/ui/gunner_panel.gd
+class_name GunnerPanel
+extends Control
+
+# ============================================================
+# 信号
+# ============================================================
+
+## 大红键被鼠标点击后发出，GameDirector 处理自爆流程
+signal red_self_destruct_pressed()
+
+# ============================================================
+# 运行时
+# ============================================================
+
+var tank: TankController
+var turret: TurretController
+var ammo_system: AmmoSystem
+var fault_system: FaultSystem
+var objective_label: String = "到达终点"
+
+var fire_control: FireControlWindow
+var reload_bar: ReloadBarView
+var hp_bar: ProgressBar
+var engine_heat_bar: ProgressBar
+var cannon_heat_bar: ProgressBar
+var stability_bar: ProgressBar
+var energy_bar: ProgressBar
+var queue_label: Label
+var status_label: Label
+var fault_label: Label
+var debug_label: Label
+var failure_label: Label
+
+# ============================================================
+# 生命周期
+# ============================================================
+
+func _ready() -> void:
+	_build_ui()
+
+
+func _process(_delta: float) -> void:
+	if tank == null:
+		return
+	_update_status_text()
+
+
+# ============================================================
+# 初始化
+# ============================================================
+
+## 设置 UI 依赖并连接系统信号
+func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem, fault_ref: FaultSystem, enemy_root: Node3D, objective_text: String) -> void:
+	tank = tank_ref
+	turret = turret_ref
+	ammo_system = ammo_ref
+	fault_system = fault_ref
+	objective_label = objective_text
+	fire_control.setup(tank, turret, enemy_root)
+	ammo_system.queue_changed.connect(_on_queue_changed)
+	ammo_system.reload_changed.connect(_on_reload_changed)
+	ammo_system.gunner_disrupted.connect(_on_gunner_disrupted)
+	fault_system.fault_changed.connect(_on_fault_changed)
+	fault_system.repair_changed.connect(_on_repair_changed)
+	_on_queue_changed(ammo_system.get_queue_snapshot())
+	_on_fault_changed(fault_system.get_summary())
+
+
+# ============================================================
+# UI 搭建
+# ============================================================
+
+func _build_ui() -> void:
+	anchor_left = 0.7
+	anchor_top = 0.0
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	offset_left = 0.0
+	offset_top = 0.0
+	offset_right = 0.0
+	offset_bottom = 0.0
+
+	var panel := PanelContainer.new()
+	panel.name = "ConsoleFrame"
+	panel.anchor_right = 1.0
+	panel.anchor_bottom = 1.0
+	add_child(panel)
+
+	var root := VBoxContainer.new()
+	root.name = "ConsoleLayout"
+	root.add_theme_constant_override("separation", 6)
+	panel.add_child(root)
+
+	fire_control = FireControlWindow.new()
+	fire_control.name = "FireControlWindow"
+	fire_control.custom_minimum_size = Vector2(0.0, 160.0)
+	root.add_child(fire_control)
+
+	queue_label = _make_label("队列: 空 / 空 / 空")
+	root.add_child(queue_label)
+
+	reload_bar = ReloadBarView.new()
+	reload_bar.name = "ReloadBar"
+	reload_bar.custom_minimum_size = Vector2(0.0, 32.0)
+	root.add_child(reload_bar)
+
+	hp_bar = _make_bar("HP", root)
+	engine_heat_bar = _make_bar("引擎热量", root)
+	cannon_heat_bar = _make_bar("炮管热量", root)
+	stability_bar = _make_bar("稳定度", root)
+	energy_bar = _make_bar("能量", root)
+
+	status_label = _make_label("")
+	root.add_child(status_label)
+
+	fault_label = _make_label("故障: 无")
+	root.add_child(fault_label)
+
+	var button_grid := GridContainer.new()
+	button_grid.name = "FunctionPanel"
+	button_grid.columns = 2
+	root.add_child(button_grid)
+	_add_function_button(button_grid, "1 强制冷却", func() -> void: ammo_system.force_cooldown())
+	_add_function_button(button_grid, "2 超压开火", func() -> void: ammo_system.enable_overpressure())
+	_add_function_button(button_grid, "3 快速装填", func() -> void: ammo_system.enable_quick_reload())
+	_add_function_button(button_grid, "4 紧急检修", func() -> void: pass)
+	_add_function_button(button_grid, "5 炮塔稳定", func() -> void: turret.apply_turret_stabilize(1.5))
+	_add_function_button(button_grid, "6 排膛", func() -> void: ammo_system.clear_jam())
+
+	var red_button := Button.new()
+	red_button.name = "RedSelfDestructButton"
+	red_button.text = "后备隐藏能源"
+	red_button.custom_minimum_size = Vector2(0.0, 42.0)
+	red_button.add_theme_color_override("font_color", Color.WHITE)
+	red_button.pressed.connect(func() -> void: emit_signal("red_self_destruct_pressed"))
+	root.add_child(red_button)
+
+	failure_label = _make_label("")
+	failure_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	failure_label.add_theme_font_size_override("font_size", 56)
+	failure_label.add_theme_color_override("font_color", Color(1.0, 0.02, 0.0))
+	root.add_child(failure_label)
+
+	debug_label = _make_label("")
+	debug_label.add_theme_font_size_override("font_size", 12)
+	root.add_child(debug_label)
+
+
+func _make_label(text_value: String) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _make_bar(label_text: String, root: VBoxContainer) -> ProgressBar:
+	var label := _make_label(label_text)
+	root.add_child(label)
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = 100.0
+	bar.custom_minimum_size = Vector2(0.0, 18.0)
+	root.add_child(bar)
+	return bar
+
+
+func _add_function_button(root: GridContainer, text_value: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size = Vector2(0.0, 30.0)
+	button.pressed.connect(callback)
+	root.add_child(button)
+
+
+# ============================================================
+# 刷新
+# ============================================================
+
+func _update_status_text() -> void:
+	hp_bar.max_value = tank.balance_data.tank_hp_max
+	hp_bar.value = tank.hp
+	engine_heat_bar.value = tank.engine_heat
+	cannon_heat_bar.value = tank.cannon_heat
+	stability_bar.value = tank.stability
+	energy_bar.max_value = tank.balance_data.energy_max
+	energy_bar.value = tank.energy
+
+	status_label.text = "目标: %s\n弹种: %s  灌注: %s\n速度: %.1f  漂移: %s" % [
+		objective_label,
+		ammo_system.selected_ammo_id if ammo_system != null else "",
+		ammo_system.pending_infusion if ammo_system != null else "none",
+		tank.current_speed,
+		"是" if tank.drift_active else "否"
+	]
+
+	if turret != null and ammo_system != null and fault_system != null:
+		debug_label.text = "炮塔 %.0f -> %.0f\n队列数 %d  敌人数 %d\n故障 %s" % [
+			rad_to_deg(turret.target_yaw),
+			rad_to_deg(turret.actual_yaw),
+			ammo_system.ammo_queue.size(),
+			get_tree().get_nodes_in_group("enemies").size(),
+			fault_system.get_summary().get("worst_name", "无")
+		]
+
+
+## 失败和胜利时显示结果文字
+func show_result(text_value: String, color: Color) -> void:
+	failure_label.text = text_value
+	failure_label.add_theme_color_override("font_color", color)
+
+
+func clear_result() -> void:
+	failure_label.text = ""
+
+
+# ============================================================
+# 信号响应
+# ============================================================
+
+func _on_queue_changed(queue_snapshot: Array) -> void:
+	var labels: Array[String] = []
+	for index in range(3):
+		if index < queue_snapshot.size():
+			var slot: Dictionary = queue_snapshot[index]
+			var infusion := "" if slot["infusion"] == "none" else "+%s" % slot["infusion"]
+			labels.append("%d:%s%s" % [index + 1, slot["ammo"], infusion])
+		else:
+			labels.append("%d:空" % [index + 1])
+	queue_label.text = "队列: " + " / ".join(labels)
+
+
+func _on_reload_changed(state: Dictionary) -> void:
+	reload_bar.set_state(state)
+
+
+func _on_gunner_disrupted(duration: float, amount: float) -> void:
+	fire_control.add_screen_jitter(duration, amount * 80.0)
+
+
+func _on_fault_changed(summary: Dictionary) -> void:
+	var worst_name := summary.get("worst_name", "无")
+	var level := int(summary.get("worst_level", 0))
+	var level_text := "无" if level == 0 else ("轻故障" if level == 1 else "中故障")
+	fault_label.text = "故障: %s %s" % [worst_name, level_text]
+
+
+func _on_repair_changed(target: String, progress: float, active: bool) -> void:
+	if not active:
+		return
+	fault_label.text = "检修: %s %.0f%%" % [target, progress * 100.0]
