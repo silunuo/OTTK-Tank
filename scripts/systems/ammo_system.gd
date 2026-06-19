@@ -20,6 +20,12 @@ signal dry_fire()
 ## 成功开火时发出，UI 和调试面板用它做反馈
 signal fired(slot: AmmoSlot)
 
+## 装填成功时发出，音频和 UI 用它做反馈
+signal reload_succeeded(slot: AmmoSlot)
+
+## 装填失败时发出，音频和 UI 用它做反馈
+signal reload_failed()
+
 ## 灌注或装填造成炮手干扰时发出
 signal gunner_disrupted(duration: float, amount: float)
 
@@ -160,6 +166,7 @@ func confirm_reload() -> void:
 	if result == "none":
 		return
 	if result == "fail":
+		emit_signal("reload_failed")
 		_emit_disruption(0.25, 0.04)
 		return
 
@@ -169,6 +176,7 @@ func confirm_reload() -> void:
 	ammo_queue.append(slot)
 	if result == "edge":
 		tank.cannon_heat = clampf(tank.cannon_heat + 6.0, 0.0, 100.0)
+	emit_signal("reload_succeeded", slot)
 	_emit_queue()
 
 

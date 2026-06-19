@@ -8,6 +8,12 @@ class_name GameDirector
 extends Node
 
 # ============================================================
+# 依赖
+# ============================================================
+
+const AudioFeedbackSystemScript := preload("res://scripts/systems/audio_feedback_system.gd")
+
+# ============================================================
 # 运行时节点
 # ============================================================
 
@@ -23,6 +29,7 @@ var tank: TankController
 var turret: TurretController
 var ammo_system: AmmoSystem
 var fault_system: FaultSystem
+var audio_feedback: Node
 var gunner_panel: GunnerPanel
 var objective: ObjectiveBase
 var exit_area: Area3D
@@ -146,6 +153,8 @@ func _on_self_destruct_lock_state_entered() -> void:
 	if not _is_state_active("SelfDestructLock"):
 		return
 	_spawn_big_explosion(tank.global_position)
+	if audio_feedback != null:
+		audio_feedback.play_event("self_destruct")
 	_failure_reason = "菜"
 	_send_state_event(&"self_destruct_finished")
 
@@ -158,6 +167,8 @@ func _on_failed_state_entered() -> void:
 			gunner_panel.show_result("菜", Color(1.0, 0.0, 0.0))
 		else:
 			gunner_panel.show_result("失败: %s" % _failure_reason, Color(1.0, 0.08, 0.04))
+	if audio_feedback != null:
+		audio_feedback.play_event("failure")
 
 
 func _on_victory_state_entered() -> void:
@@ -165,6 +176,8 @@ func _on_victory_state_entered() -> void:
 		tank.input_locked = true
 	if gunner_panel != null:
 		gunner_panel.show_result("胜利: %s" % _victory_reason, Color(0.25, 1.0, 0.35))
+	if audio_feedback != null:
+		audio_feedback.play_event("victory")
 
 # ============================================================
 # 输入映射
@@ -234,6 +247,7 @@ func _create_runtime_tree() -> void:
 	world_root.add_child(enemy_container)
 
 	_create_camera_and_light()
+	_create_audio_feedback()
 	_create_tank_and_systems()
 	_create_ui()
 
@@ -271,6 +285,13 @@ func _create_tank_and_systems() -> void:
 	fault_system.setup(tank, turret, ammo_system, csv_registry)
 
 
+func _create_audio_feedback() -> void:
+	audio_feedback = AudioFeedbackSystemScript.new()
+	audio_feedback.name = "AudioFeedbackSystem"
+	add_child(audio_feedback)
+	audio_feedback.setup(csv_registry)
+
+
 func _create_ui() -> void:
 	ui_root = CanvasLayer.new()
 	ui_root.name = "UIRoot"
@@ -293,6 +314,11 @@ func _connect_systems() -> void:
 	tank.damage_taken.connect(_on_tank_damage_taken)
 	tank.impact_event.connect(_on_tank_impact)
 	turret.projectile_impacted.connect(_on_projectile_impacted)
+	ammo_system.dry_fire.connect(func() -> void: audio_feedback.play_event("dry_fire"))
+	ammo_system.fired.connect(func(_slot: AmmoSlot) -> void: audio_feedback.play_event("fire"))
+	ammo_system.reload_succeeded.connect(func(_slot: AmmoSlot) -> void: audio_feedback.play_event("reload_success"))
+	ammo_system.reload_failed.connect(func() -> void: audio_feedback.play_event("reload_fail"))
+	ammo_system.infusion_applied.connect(func(_kind: String) -> void: audio_feedback.play_event("button"))
 	gunner_panel.red_self_destruct_pressed.connect(_start_self_destruct)
 
 # ============================================================
@@ -511,6 +537,8 @@ func _on_projectile_impacted(ammo_type: String, _infusion: String, _hit_position
 	elif ammo_type == "shotgun":
 		color = Color(1.0, 0.86, 0.28)
 	gunner_panel.show_event("命中: %s %s" % [target_label, ammo_label], color, 1.15)
+	if audio_feedback != null:
+		audio_feedback.play_event("explosion" if ammo_type == "he" else "hit")
 
 
 func _get_hit_target_label(hit_target: Object) -> String:
