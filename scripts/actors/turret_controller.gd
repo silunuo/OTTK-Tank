@@ -159,7 +159,7 @@ func _spawn_single_projectile(slot: AmmoSlot, start_position: Vector3, forward: 
 	var projectile := Projectile.new()
 	projectile.name = "Projectile_%s" % ammo.id
 	projectile_container.add_child(projectile)
-	projectile.setup(start_position, forward, speed, damage, ammo.blast_radius, slot.infusion, tank)
+	projectile.setup(start_position, forward, speed, damage, ammo.blast_radius, slot.infusion, tank, ammo.id)
 	emit_signal("projectile_spawned", projectile)
 
 

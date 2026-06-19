@@ -9,6 +9,12 @@ class_name Projectile
 extends Area3D
 
 # ============================================================
+# 依赖
+# ============================================================
+
+const ImpactEffectScript := preload("res://scripts/actors/impact_effect.gd")
+
+# ============================================================
 # 配置参数
 # ============================================================
 
@@ -33,6 +39,9 @@ var blast_radius: float = 0.0
 
 ## 灌注类型: none / electro / fire
 var infusion: String = "none"
+
+## 弹药 ID，用于命中特效尺寸
+var ammo_type: String = "ap"
 
 ## 开火方，射线检测会排除它
 var shooter: Node3D
@@ -71,13 +80,14 @@ func _physics_process(delta: float) -> void:
 # ============================================================
 
 ## 从炮塔传入弹药数据并启动飞行
-func setup(start_position: Vector3, forward: Vector3, projectile_speed: float, damage_value: float, radius: float, shell_infusion: String, shot_owner: Node3D) -> Projectile:
+func setup(start_position: Vector3, forward: Vector3, projectile_speed: float, damage_value: float, radius: float, shell_infusion: String, shot_owner: Node3D, shell_ammo_type: String = "ap") -> Projectile:
 	global_position = start_position
 	direction = forward.normalized()
 	speed = projectile_speed
 	damage = damage_value
 	blast_radius = radius
 	infusion = shell_infusion
+	ammo_type = shell_ammo_type
 	shooter = shot_owner
 	_active = true
 	look_at(global_position + direction, Vector3.UP)
@@ -155,17 +165,8 @@ func _apply_blast_damage() -> void:
 
 
 func _spawn_impact_flash() -> void:
-	var flash := MeshInstance3D.new()
-	flash.name = "ImpactFlash"
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.35
-	mesh.height = 0.7
-	flash.mesh = mesh
-	flash.material_override = ProceduralVisuals.make_material(Color(1.0, 0.28, 0.08), 0.0, 0.45)
-	flash.global_position = global_position
 	if get_parent() != null:
-		get_parent().add_child(flash)
-		var tween := flash.create_tween()
-		var final_scale := Vector3.ONE * maxf(1.0, blast_radius * 0.35)
-		tween.tween_property(flash, "scale", final_scale, 0.12)
-		tween.tween_callback(flash.queue_free)
+		var effect: Node3D = ImpactEffectScript.new()
+		effect.name = "ImpactEffect"
+		get_parent().add_child(effect)
+		effect.setup(global_position, ammo_type, blast_radius, infusion)
