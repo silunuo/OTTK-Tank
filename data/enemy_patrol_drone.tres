@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "patrol_drone"
-hp = 60.0
-move_speed = 7.0
-attack_damage = 8.0
-attack_interval = 2.2
-detection_range = 45.0
-fire_control_size_bias = 1.0
+hp = 48.0
+move_speed = 5.6
+attack_damage = 5.0
+attack_interval = 3.4
+detection_range = 40.0
+fire_control_size_bias = 0.95
