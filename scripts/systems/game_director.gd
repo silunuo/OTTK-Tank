@@ -42,7 +42,7 @@ var exit_area: Area3D
 # 运行时状态
 # ============================================================
 
-var game_state: GameState = GameState.BOOT
+var game_state: int = GameState.BOOT
 var current_level_index: int = 0
 
 var _levels := [
@@ -110,7 +110,7 @@ func _ensure_input_map() -> void:
 	_bind_key("debug_next_level", KEY_N)
 
 
-func _bind_key(action_name: String, keycode: Key) -> void:
+func _bind_key(action_name: String, keycode: int) -> void:
 	if not InputMap.has_action(action_name):
 		InputMap.add_action(action_name)
 	InputMap.action_erase_events(action_name)

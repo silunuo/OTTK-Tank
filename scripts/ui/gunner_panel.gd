@@ -236,7 +236,7 @@ func _on_queue_changed(queue_snapshot: Array) -> void:
 			labels.append("%d:%s%s" % [index + 1, slot["ammo"], infusion])
 		else:
 			labels.append("%d:空" % [index + 1])
-	queue_label.text = "队列: " + " / ".join(labels)
+	queue_label.text = "队列: %s / %s / %s" % [labels[0], labels[1], labels[2]]
 
 
 func _on_reload_changed(state: Dictionary) -> void:
