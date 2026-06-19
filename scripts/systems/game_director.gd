@@ -1,0 +1,406 @@
+## GameDirector - 主场景总控
+## 负责: 输入映射、运行时场景树、关卡生成、胜败状态、重开、自爆和系统连接
+## 场景结构:
+##   GameRoot (Node) <- 挂此脚本
+## 路径: res://scripts/systems/game_director.gd
+class_name GameDirector
+extends Node
+
+# ============================================================
+# 状态
+# ============================================================
+
+enum GameState {
+	BOOT,
+	LEVEL_LOADING,
+	RUNNING,
+	PAUSED,
+	SELF_DESTRUCT_LOCK,
+	FAILED,
+	VICTORY
+}
+
+# ============================================================
+# 运行时节点
+# ============================================================
+
+var world_root: Node3D
+var arena: Node3D
+var projectile_container: Node3D
+var enemy_container: Node3D
+var ui_root: CanvasLayer
+var camera: Camera3D
+var tank: TankController
+var turret: TurretController
+var ammo_system: AmmoSystem
+var fault_system: FaultSystem
+var gunner_panel: GunnerPanel
+var objective: ObjectiveBase
+var exit_area: Area3D
+
+# ============================================================
+# 运行时状态
+# ============================================================
+
+var game_state: GameState = GameState.BOOT
+var current_level_index: int = 0
+
+var _levels := [
+	{
+		"name": "废弃车库外环",
+		"drone_positions": [Vector3(-8.0, 0.0, -8.0), Vector3(7.0, 0.0, -11.0), Vector3(11.0, 0.0, 4.0)],
+		"spider_positions": []
+	},
+	{
+		"name": "荒原碎铁带",
+		"drone_positions": [Vector3(-9.0, 0.0, -9.0), Vector3(8.5, 0.0, -12.0), Vector3(12.0, 0.0, 5.0)],
+		"spider_positions": [Vector3(-4.0, 0.0, 6.0), Vector3(3.5, 0.0, 8.0), Vector3(9.0, 0.0, -2.0)]
+	}
+]
+
+# ============================================================
+# 生命周期
+# ============================================================
+
+func _ready() -> void:
+	_ensure_input_map()
+	_create_runtime_tree()
+	_connect_systems()
+	_load_level(0)
+
+
+func _process(_delta: float) -> void:
+	_update_camera()
+	_read_global_debug_inputs()
+	_check_boundary_failure()
+
+
+# ============================================================
+# 输入映射
+# ============================================================
+
+func _ensure_input_map() -> void:
+	_bind_key("driver_move_forward", KEY_W)
+	_bind_key("driver_move_backward", KEY_S)
+	_bind_key("driver_turn_left", KEY_A)
+	_bind_key("driver_turn_right", KEY_D)
+	_bind_key("driver_drift_modifier", KEY_SHIFT)
+	_bind_key("driver_brake", KEY_SPACE)
+	_bind_key("driver_infusion_electro", KEY_Q)
+	_bind_key("driver_infusion_fire", KEY_E)
+
+	_bind_key("gunner_window_left", KEY_LEFT)
+	_bind_key("gunner_window_right", KEY_RIGHT)
+	_bind_key("gunner_pitch_up", KEY_UP)
+	_bind_key("gunner_pitch_down", KEY_DOWN)
+	_bind_key("gunner_ammo_ap", KEY_J)
+	_bind_key("gunner_ammo_he", KEY_K)
+	_bind_key("gunner_ammo_shotgun", KEY_L)
+	_bind_key("gunner_reload_confirm", KEY_I)
+	_bind_key("gunner_fire", KEY_O)
+	_bind_key("gunner_repair_hold", KEY_U)
+	_bind_key("gunner_function_1", KEY_1)
+	_bind_key("gunner_function_2", KEY_2)
+	_bind_key("gunner_function_3", KEY_3)
+	_bind_key("gunner_function_4", KEY_4)
+	_bind_key("gunner_function_5", KEY_5)
+	_bind_key("gunner_function_6", KEY_6)
+
+	_bind_key("debug_restart", KEY_R)
+	_bind_key("debug_next_level", KEY_N)
+
+
+func _bind_key(action_name: String, keycode: Key) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	InputMap.action_erase_events(action_name)
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	InputMap.action_add_event(action_name, event)
+
+
+# ============================================================
+# 场景树生成
+# ============================================================
+
+func _create_runtime_tree() -> void:
+	world_root = Node3D.new()
+	world_root.name = "WorldRoot"
+	add_child(world_root)
+
+	arena = Node3D.new()
+	arena.name = "Arena"
+	world_root.add_child(arena)
+
+	projectile_container = Node3D.new()
+	projectile_container.name = "ProjectileContainer"
+	world_root.add_child(projectile_container)
+
+	enemy_container = Node3D.new()
+	enemy_container.name = "EnemyContainer"
+	world_root.add_child(enemy_container)
+
+	_create_camera_and_light()
+	_create_tank_and_systems()
+	_create_ui()
+
+
+func _create_camera_and_light() -> void:
+	camera = Camera3D.new()
+	camera.name = "MainCamera"
+	camera.current = true
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 31.0
+	world_root.add_child(camera)
+
+	var light := DirectionalLight3D.new()
+	light.name = "SunLight"
+	light.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
+	light.light_energy = 1.8
+	world_root.add_child(light)
+
+	var ambient := WorldEnvironment.new()
+	ambient.name = "WorldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.12, 0.15, 0.17)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.45, 0.48, 0.52)
+	ambient.environment = environment
+	world_root.add_child(ambient)
+
+
+func _create_tank_and_systems() -> void:
+	tank = TankController.new()
+	tank.name = "Tank"
+	tank.balance_data = load("res://data/tank_balance.tres")
+
+	turret = TurretController.new()
+	turret.name = "TurretPivot"
+	turret.position = Vector3(0.0, 1.12, -0.18)
+	turret.tank = tank
+	turret.projectile_container = projectile_container
+	tank.add_child(turret)
+	world_root.add_child(tank)
+
+	ammo_system = AmmoSystem.new()
+	ammo_system.name = "AmmoSystem"
+	add_child(ammo_system)
+	ammo_system.setup(tank, turret)
+
+	fault_system = FaultSystem.new()
+	fault_system.name = "FaultSystem"
+	add_child(fault_system)
+	fault_system.setup(tank, turret, ammo_system)
+
+
+func _create_ui() -> void:
+	ui_root = CanvasLayer.new()
+	ui_root.name = "UIRoot"
+	add_child(ui_root)
+
+	gunner_panel = GunnerPanel.new()
+	gunner_panel.name = "GunnerPanel"
+	ui_root.add_child(gunner_panel)
+	gunner_panel.setup(tank, turret, ammo_system, fault_system, enemy_container, "到达终点")
+
+
+# ============================================================
+# 系统连接
+# ============================================================
+
+func _connect_systems() -> void:
+	tank.destroyed.connect(_on_tank_destroyed)
+	tank.damage_taken.connect(_on_tank_damage_taken)
+	tank.impact_event.connect(_on_tank_impact)
+	gunner_panel.red_self_destruct_pressed.connect(_start_self_destruct)
+
+
+# ============================================================
+# 关卡
+# ============================================================
+
+func _load_level(level_index: int) -> void:
+	game_state = GameState.LEVEL_LOADING
+	current_level_index = clampi(level_index, 0, _levels.size() - 1)
+	_clear_node(arena)
+	_clear_node(projectile_container)
+	_clear_node(enemy_container)
+	if objective != null:
+		objective.queue_free()
+		objective = null
+
+	_build_arena()
+	_reset_player_state()
+	_spawn_level_enemies(_levels[current_level_index])
+	_create_objective(_levels[current_level_index])
+	gunner_panel.objective_label = "%s - 到达终点" % _levels[current_level_index]["name"]
+	gunner_panel.clear_result()
+	game_state = GameState.RUNNING
+
+
+func _build_arena() -> void:
+	ProceduralVisuals.add_static_box(arena, "Ground", Vector3(44.0, 0.18, 44.0), Vector3(0.0, -0.09, 0.0), Color(0.18, 0.21, 0.17))
+	ProceduralVisuals.add_static_box(arena, "NorthWall", Vector3(44.0, 1.8, 0.8), Vector3(0.0, 0.9, -22.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "SouthWall", Vector3(44.0, 1.8, 0.8), Vector3(0.0, 0.9, 22.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "WestWall", Vector3(0.8, 1.8, 44.0), Vector3(-22.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "EastWall", Vector3(0.8, 1.8, 44.0), Vector3(22.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
+
+	ProceduralVisuals.add_static_box(arena, "WreckA", Vector3(5.2, 1.0, 1.4), Vector3(-5.5, 0.5, -3.5), Color(0.26, 0.22, 0.18))
+	ProceduralVisuals.add_static_box(arena, "WreckB", Vector3(2.0, 1.2, 4.6), Vector3(5.0, 0.6, 3.8), Color(0.20, 0.23, 0.24))
+	ProceduralVisuals.add_static_box(arena, "ConcreteBlock", Vector3(3.5, 1.5, 2.2), Vector3(0.0, 0.75, -10.0), Color(0.33, 0.34, 0.32))
+
+	exit_area = ProceduralVisuals.add_area_box(arena, "ExitArea", Vector3(4.5, 0.25, 4.5), Vector3(15.0, 0.05, -16.0), Color(0.1, 0.55, 0.22, 0.55))
+
+
+func _reset_player_state() -> void:
+	var spawn := Transform3D(Basis.IDENTITY, Vector3(-14.0, 0.0, 14.0))
+	tank.reset_runtime_state(spawn)
+	turret.reset_runtime_state()
+	ammo_system.reset_runtime_state()
+	fault_system.reset_runtime_state()
+
+
+func _spawn_level_enemies(level_data: Dictionary) -> void:
+	for position in level_data["drone_positions"]:
+		_spawn_patrol_drone(position)
+	for position in level_data["spider_positions"]:
+		_spawn_hex_spider(position)
+
+
+func _spawn_patrol_drone(position: Vector3) -> void:
+	var enemy := PatrolDrone.new()
+	enemy.name = "PatrolDrone"
+	enemy.setup(load("res://data/enemy_patrol_drone.tres"), tank, projectile_container)
+	enemy_container.add_child(enemy)
+	enemy.global_position = position
+	enemy.died.connect(_on_enemy_died)
+
+
+func _spawn_hex_spider(position: Vector3) -> void:
+	var enemy := HexSpider.new()
+	enemy.name = "HexSpider"
+	enemy.setup(load("res://data/enemy_hex_spider.tres"), tank, projectile_container)
+	enemy_container.add_child(enemy)
+	enemy.global_position = position
+	enemy.died.connect(_on_enemy_died)
+
+
+func _create_objective(level_data: Dictionary) -> void:
+	objective = ReachExitObjective.new()
+	objective.name = "ReachExitObjective"
+	add_child(objective)
+	objective.setup(tank, {"exit_area": exit_area})
+	objective.completed.connect(_on_objective_completed)
+	objective.failed.connect(_on_objective_failed)
+
+
+func _clear_node(node: Node) -> void:
+	for child in node.get_children():
+		child.free()
+
+
+# ============================================================
+# 状态和胜败
+# ============================================================
+
+func _start_self_destruct() -> void:
+	if game_state != GameState.RUNNING:
+		return
+	game_state = GameState.SELF_DESTRUCT_LOCK
+	tank.input_locked = true
+	gunner_panel.show_result("", Color.RED)
+	await get_tree().create_timer(1.0).timeout
+	if game_state != GameState.SELF_DESTRUCT_LOCK:
+		return
+	_spawn_big_explosion(tank.global_position)
+	gunner_panel.show_result("菜", Color(1.0, 0.0, 0.0))
+	game_state = GameState.FAILED
+
+
+func _fail(reason: String) -> void:
+	if game_state == GameState.FAILED or game_state == GameState.VICTORY:
+		return
+	game_state = GameState.FAILED
+	tank.input_locked = true
+	gunner_panel.show_result("失败: %s" % reason, Color(1.0, 0.08, 0.04))
+
+
+func _victory(reason: String) -> void:
+	if game_state == GameState.FAILED or game_state == GameState.VICTORY:
+		return
+	game_state = GameState.VICTORY
+	tank.input_locked = true
+	gunner_panel.show_result("胜利: %s" % reason, Color(0.25, 1.0, 0.35))
+
+
+func _spawn_big_explosion(position: Vector3) -> void:
+	var flash := MeshInstance3D.new()
+	flash.name = "SelfDestructExplosion"
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	flash.mesh = mesh
+	flash.material_override = ProceduralVisuals.make_material(Color(1.0, 0.04, 0.0), 0.0, 0.25)
+	flash.global_position = position + Vector3.UP * 0.8
+	projectile_container.add_child(flash)
+	var tween := flash.create_tween()
+	tween.tween_property(flash, "scale", Vector3.ONE * 9.0, 0.22)
+	tween.tween_callback(flash.queue_free)
+
+
+func _check_boundary_failure() -> void:
+	if game_state != GameState.RUNNING or tank == null:
+		return
+	if absf(tank.global_position.x) > 24.0 or absf(tank.global_position.z) > 24.0:
+		_fail("离开关卡边界")
+
+
+func _read_global_debug_inputs() -> void:
+	if Input.is_action_just_pressed("debug_restart"):
+		_load_level(current_level_index)
+	if Input.is_action_just_pressed("debug_next_level"):
+		_load_level((current_level_index + 1) % _levels.size())
+
+
+# ============================================================
+# 摄像机
+# ============================================================
+
+func _update_camera() -> void:
+	if camera == null or tank == null:
+		return
+	var target := tank.global_position
+	camera.global_position = target + Vector3(-2.5, 28.0, 18.0)
+	camera.look_at(target + Vector3(1.5, 0.0, -1.0), Vector3.UP)
+
+
+# ============================================================
+# 信号响应
+# ============================================================
+
+func _on_tank_destroyed(reason: String) -> void:
+	_fail(reason)
+
+
+func _on_tank_damage_taken(amount: float, source_tag: String) -> void:
+	fault_system.register_damage_event(amount, source_tag)
+
+
+func _on_tank_impact(power: float) -> void:
+	fault_system.register_collision(power)
+	if gunner_panel != null and gunner_panel.fire_control != null:
+		gunner_panel.fire_control.add_screen_jitter(0.35, power * 18.0)
+
+
+func _on_enemy_died(_enemy: EnemyBase) -> void:
+	tank.energy = clampf(tank.energy + 8.0, 0.0, tank.balance_data.energy_max)
+
+
+func _on_objective_completed(reason: String) -> void:
+	_victory(reason)
+
+
+func _on_objective_failed(reason: String) -> void:
+	_fail(reason)

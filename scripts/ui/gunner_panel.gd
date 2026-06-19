@@ -33,6 +33,7 @@ var status_label: Label
 var fault_label: Label
 var debug_label: Label
 var failure_label: Label
+var _ui_built: bool = false
 
 # ============================================================
 # 生命周期
@@ -54,6 +55,8 @@ func _process(_delta: float) -> void:
 
 ## 设置 UI 依赖并连接系统信号
 func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem, fault_ref: FaultSystem, enemy_root: Node3D, objective_text: String) -> void:
+	if not _ui_built:
+		_build_ui()
 	tank = tank_ref
 	turret = turret_ref
 	ammo_system = ammo_ref
@@ -74,6 +77,9 @@ func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: Amm
 # ============================================================
 
 func _build_ui() -> void:
+	if _ui_built:
+		return
+	_ui_built = true
 	anchor_left = 0.7
 	anchor_top = 0.0
 	anchor_right = 1.0
