@@ -300,7 +300,7 @@ func _create_ui() -> void:
 	gunner_panel = GunnerPanel.new()
 	gunner_panel.name = "GunnerPanel"
 	ui_root.add_child(gunner_panel)
-	gunner_panel.setup(tank, turret, ammo_system, fault_system, enemy_container, "到达终点")
+	gunner_panel.setup(tank, turret, ammo_system, fault_system, csv_registry, enemy_container, "到达终点")
 
 # ============================================================
 # 系统连接
@@ -320,6 +320,7 @@ func _connect_systems() -> void:
 	ammo_system.reload_failed.connect(func() -> void: audio_feedback.play_event("reload_fail"))
 	ammo_system.infusion_applied.connect(func(_kind: String) -> void: audio_feedback.play_event("button"))
 	gunner_panel.red_self_destruct_pressed.connect(_start_self_destruct)
+	gunner_panel.function_button_used.connect(func(_function_id: String) -> void: audio_feedback.play_event("button"))
 
 # ============================================================
 # 关卡

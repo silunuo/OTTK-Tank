@@ -11,6 +11,9 @@ extends Control
 ## 大红键被鼠标点击后发出，GameDirector 处理自爆流程
 signal red_self_destruct_pressed()
 
+## 功能按钮成功触发时发出，音频系统播放按钮反馈
+signal function_button_used(function_id: String)
+
 # ============================================================
 # 运行时
 # ============================================================
@@ -19,6 +22,7 @@ var tank: TankController
 var turret: TurretController
 var ammo_system: AmmoSystem
 var fault_system: FaultSystem
+var csv_registry: CsvDataRegistry
 var objective_label: String = "到达终点"
 
 var fire_control: FireControlWindow
@@ -34,9 +38,13 @@ var fault_label: Label
 var debug_label: Label
 var event_label: Label
 var failure_label: Label
+var function_button_grid: GridContainer
 var _ui_built: bool = false
 var _event_timer: float = 0.0
 var _reload_was_jammed: bool = false
+var _function_rows: Dictionary = {}
+var _function_buttons: Dictionary = {}
+var _function_cooldowns: Dictionary = {}
 
 # ============================================================
 # 生命周期
@@ -48,6 +56,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_event_timer(delta)
+	_update_function_buttons(delta)
 	if tank == null:
 		return
 	_update_status_text()
@@ -58,15 +67,17 @@ func _process(delta: float) -> void:
 # ============================================================
 
 ## 设置 UI 依赖并连接系统信号
-func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem, fault_ref: FaultSystem, enemy_root: Node3D, objective_text: String) -> void:
+func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem, fault_ref: FaultSystem, registry: CsvDataRegistry, enemy_root: Node3D, objective_text: String) -> void:
 	if not _ui_built:
 		_build_ui()
 	tank = tank_ref
 	turret = turret_ref
 	ammo_system = ammo_ref
 	fault_system = fault_ref
+	csv_registry = registry
 	objective_label = objective_text
 	fire_control.setup(tank, turret, enemy_root)
+	_rebuild_function_buttons()
 	ammo_system.queue_changed.connect(_on_queue_changed)
 	ammo_system.reload_changed.connect(_on_reload_changed)
 	ammo_system.dry_fire.connect(_on_dry_fire)
@@ -163,19 +174,13 @@ func _build_ui() -> void:
 	fault_label = _make_label("故障: 无")
 	function_section.add_child(fault_label)
 
-	var button_grid := GridContainer.new()
-	button_grid.name = "FunctionPanel"
-	button_grid.columns = 3
-	button_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button_grid.add_theme_constant_override("h_separation", 6)
-	button_grid.add_theme_constant_override("v_separation", 6)
-	function_section.add_child(button_grid)
-	_add_function_button(button_grid, "1 冷却", func() -> void: ammo_system.force_cooldown())
-	_add_function_button(button_grid, "2 超压", func() -> void: ammo_system.enable_overpressure())
-	_add_function_button(button_grid, "3 快装", func() -> void: ammo_system.enable_quick_reload())
-	_add_function_button(button_grid, "4 检修", _on_repair_button_pressed)
-	_add_function_button(button_grid, "5 稳定", func() -> void: turret.apply_turret_stabilize(1.5))
-	_add_function_button(button_grid, "6 排膛", func() -> void: ammo_system.clear_jam())
+	function_button_grid = GridContainer.new()
+	function_button_grid.name = "FunctionPanel"
+	function_button_grid.columns = 3
+	function_button_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	function_button_grid.add_theme_constant_override("h_separation", 6)
+	function_button_grid.add_theme_constant_override("v_separation", 6)
+	function_section.add_child(function_button_grid)
 
 	var spacer := Control.new()
 	spacer.name = "ConsoleSpacer"
@@ -246,13 +251,33 @@ func _make_bar(label_text: String, root: Container) -> ProgressBar:
 	return bar
 
 
-func _add_function_button(root: GridContainer, text_value: String, callback: Callable) -> void:
+func _add_function_button(root: GridContainer, text_value: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0.0, 32.0)
 	button.pressed.connect(callback)
 	root.add_child(button)
+	return button
+
+
+func _rebuild_function_buttons() -> void:
+	if function_button_grid == null or csv_registry == null:
+		return
+	for child in function_button_grid.get_children():
+		child.queue_free()
+	_function_rows.clear()
+	_function_buttons.clear()
+	for record in csv_registry.get_rows("function_buttons"):
+		var row := record as Dictionary
+		var id := csv_registry.get_string(row, "id")
+		var hotkey := csv_registry.get_string(row, "hotkey")
+		var display_name := csv_registry.get_string(row, "display_name")
+		_function_rows[id] = row
+		_function_cooldowns[id] = 0.0
+		var button := _add_function_button(function_button_grid, "%s %s" % [hotkey, display_name], _activate_function_button.bind(id))
+		button.add_theme_color_override("font_color", csv_registry.get_color_hex(row, "ui_color", Color.WHITE))
+		_function_buttons[id] = button
 
 
 # ============================================================
@@ -284,6 +309,55 @@ func _update_status_text() -> void:
 			get_tree().get_nodes_in_group("enemies").size(),
 			fault_system.get_summary().get("worst_name", "无")
 		]
+
+
+func _update_function_buttons(delta: float) -> void:
+	for id in _function_cooldowns.keys():
+		var cooldown := maxf(float(_function_cooldowns[id]) - delta, 0.0)
+		_function_cooldowns[id] = cooldown
+		var button := _function_buttons.get(id, null) as Button
+		var row := _function_rows.get(id, {}) as Dictionary
+		if button == null or row.is_empty() or csv_registry == null:
+			continue
+		var hotkey := csv_registry.get_string(row, "hotkey")
+		var display_name := csv_registry.get_string(row, "display_name")
+		button.disabled = cooldown > 0.0
+		button.text = "%s %s %.0f" % [hotkey, display_name, ceilf(cooldown)] if cooldown > 0.0 else "%s %s" % [hotkey, display_name]
+
+
+func _activate_function_button(function_id: String) -> void:
+	if tank == null or ammo_system == null or turret == null or csv_registry == null:
+		return
+	var row := _function_rows.get(function_id, {}) as Dictionary
+	if row.is_empty():
+		return
+	if float(_function_cooldowns.get(function_id, 0.0)) > 0.0:
+		show_event("功能冷却中", Color(1.0, 0.52, 0.08), 0.8)
+		return
+	var cost := csv_registry.get_float(row, "cost", 0.0)
+	if cost > 0.0 and not tank.spend_energy(cost):
+		show_event("能量不足", Color(1.0, 0.28, 0.08), 0.9)
+		return
+
+	match function_id:
+		"force_cooldown":
+			ammo_system.force_cooldown()
+		"overpressure":
+			ammo_system.enable_overpressure()
+		"quick_reload":
+			ammo_system.enable_quick_reload()
+		"repair":
+			_on_repair_button_pressed()
+		"stabilize":
+			turret.apply_turret_stabilize(csv_registry.get_float(row, "duration", 1.5))
+		"clear_jam":
+			ammo_system.clear_jam()
+		_:
+			return
+
+	_function_cooldowns[function_id] = csv_registry.get_float(row, "cooldown", 0.0)
+	show_event("功能启动: %s" % csv_registry.get_string(row, "display_name"), csv_registry.get_color_hex(row, "ui_color", Color(0.9, 0.96, 1.0)), 1.0)
+	emit_signal("function_button_used", function_id)
 
 
 ## 失败和胜利时显示结果文字
