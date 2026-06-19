@@ -23,6 +23,9 @@ signal fired(slot: AmmoSlot)
 ## 灌注或装填造成炮手干扰时发出
 signal gunner_disrupted(duration: float, amount: float)
 
+## 车手灌注成功时发出，UI 用它显示下一发强化提示
+signal infusion_applied(kind: String)
+
 # ============================================================
 # 常量
 # ============================================================
@@ -229,6 +232,7 @@ func apply_driver_infusion(kind: String) -> bool:
 		ammo_queue[0].infusion = kind
 		_emit_queue()
 
+	emit_signal("infusion_applied", kind)
 	_emit_disruption(0.4, 0.08)
 	return true
 

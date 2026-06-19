@@ -36,6 +36,7 @@ var event_label: Label
 var failure_label: Label
 var _ui_built: bool = false
 var _event_timer: float = 0.0
+var _reload_was_jammed: bool = false
 
 # ============================================================
 # 生命周期
@@ -68,6 +69,9 @@ func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: Amm
 	fire_control.setup(tank, turret, enemy_root)
 	ammo_system.queue_changed.connect(_on_queue_changed)
 	ammo_system.reload_changed.connect(_on_reload_changed)
+	ammo_system.dry_fire.connect(_on_dry_fire)
+	ammo_system.fired.connect(_on_fired)
+	ammo_system.infusion_applied.connect(_on_infusion_applied)
 	ammo_system.gunner_disrupted.connect(_on_gunner_disrupted)
 	fault_system.fault_changed.connect(_on_fault_changed)
 	fault_system.repair_changed.connect(_on_repair_changed)
@@ -327,6 +331,27 @@ func _on_queue_changed(queue_snapshot: Array) -> void:
 
 func _on_reload_changed(state: Dictionary) -> void:
 	reload_bar.set_state(state)
+	var jammed := float(state.get("jam_timer", 0.0)) > 0.0
+	if jammed and not _reload_was_jammed:
+		show_event("装填失败", Color(1.0, 0.22, 0.08), 1.2)
+	_reload_was_jammed = jammed
+
+
+func _on_dry_fire() -> void:
+	show_event("空膛", Color(1.0, 0.52, 0.08), 1.0)
+
+
+func _on_fired(slot: AmmoSlot) -> void:
+	var ammo_name := "弹药"
+	if slot != null and slot.ammo_data != null:
+		ammo_name = slot.ammo_data.display_name
+	show_event("开火: %s" % ammo_name, Color(1.0, 0.86, 0.28), 1.1)
+
+
+func _on_infusion_applied(kind: String) -> void:
+	var kind_name := "电磁" if kind == "electro" else "燃烧"
+	var color := Color(0.46, 0.86, 1.0) if kind == "electro" else Color(1.0, 0.38, 0.12)
+	show_event("灌注成功: %s" % kind_name, color, 1.2)
 
 
 func _on_gunner_disrupted(duration: float, amount: float) -> void:
