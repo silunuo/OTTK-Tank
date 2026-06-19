@@ -33,8 +33,8 @@ signal damage_taken(amount: float, source_tag: String)
 # 配置参数
 # ============================================================
 
-## 坦克平衡数据，默认从 res://data/tank_balance.tres 加载
-@export var balance_data: TankBalanceData
+## 坦克平衡数据，由 CsvDataRegistry 从 CSV 生成
+var balance_data: TankBalanceData
 
 # ============================================================
 # 运行时
@@ -93,7 +93,8 @@ var _slow_timer: float = 0.0
 
 func _ready() -> void:
 	if balance_data == null:
-		balance_data = load("res://data/tank_balance.tres")
+		push_error("TankController 缺少 CSV 生成的 TankBalanceData")
+		balance_data = TankBalanceData.new()
 	hp = balance_data.tank_hp_max
 	energy = balance_data.energy_max
 	_build_runtime_nodes()
@@ -226,13 +227,13 @@ func _handle_slide_collisions() -> void:
 
 func _update_heat_energy_and_stability(delta: float) -> void:
 	var speed_norm := clampf(absf(current_speed) / maxf(balance_data.max_speed, 0.01), 0.0, 1.0)
-	engine_heat += speed_norm * 4.0 * delta
+	engine_heat += speed_norm * balance_data.engine_heat_gain * delta
 	if drift_active:
 		engine_heat += 8.0 * delta
 		stability -= balance_data.drift_stability_loss * delta
 
-	engine_heat = clampf(engine_heat - 6.0 * delta, 0.0, 100.0)
-	cannon_heat = clampf(cannon_heat - 8.0 * delta, 0.0, 100.0)
+	engine_heat = clampf(engine_heat - balance_data.engine_heat_cool * delta, 0.0, 100.0)
+	cannon_heat = clampf(cannon_heat - balance_data.cannon_heat_cool * delta, 0.0, 100.0)
 	energy = clampf(energy + balance_data.energy_auto_regen * fault_energy_regen_multiplier * delta, 0.0, balance_data.energy_max)
 
 	var target_stability := 100.0

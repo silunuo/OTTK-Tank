@@ -59,6 +59,9 @@ var turret: TurretController
 ## 弹药系统引用，用于检修期间锁住装填和开火
 var ammo_system: AmmoSystem
 
+## CSV 注册表提供故障倍率和检修时长
+var csv_registry: CsvDataRegistry
+
 # ============================================================
 # 生命周期
 # ============================================================
@@ -74,10 +77,11 @@ func _process(delta: float) -> void:
 # 初始化
 # ============================================================
 
-func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem) -> void:
+func setup(tank_ref: TankController, turret_ref: TurretController, ammo_ref: AmmoSystem, registry: CsvDataRegistry) -> void:
 	tank = tank_ref
 	turret = turret_ref
 	ammo_system = ammo_ref
+	csv_registry = registry
 	_apply_fault_modifiers()
 	emit_signal("fault_changed", get_summary())
 
@@ -157,7 +161,8 @@ func _update_repair(delta: float) -> void:
 	if ammo_system != null:
 		ammo_system.input_blocked_by_repair = true
 
-	var duration := 3.0 if faults[target] == FAULT_MEDIUM else 2.0
+	var row := csv_registry.get_fault_row(target, faults[target]) if csv_registry != null else {}
+	var duration := csv_registry.get_float(row, "repair_duration", 3.0 if faults[target] == FAULT_MEDIUM else 2.0) if csv_registry != null else (3.0 if faults[target] == FAULT_MEDIUM else 2.0)
 	var speed_factor := 1.0
 	if absf(tank.current_speed) > tank.balance_data.max_speed * 0.5 or tank.drift_active or tank.recent_impact_power > 0.0:
 		speed_factor = 0.65
@@ -209,21 +214,15 @@ func _apply_fault_modifiers() -> void:
 	var energy_multiplier := 1.0
 	var turret_multiplier := 1.0
 
-	if faults["track"] == FAULT_LIGHT:
-		speed_multiplier = 0.88
-	elif faults["track"] == FAULT_MEDIUM:
-		speed_multiplier = 0.75
-
-	if faults["engine"] == FAULT_LIGHT:
-		acceleration_multiplier = 0.85
-	elif faults["engine"] == FAULT_MEDIUM:
-		acceleration_multiplier = 0.75
-		energy_multiplier = 0.70
-
-	if faults["turret"] == FAULT_LIGHT:
-		turret_multiplier = 0.85
-	elif faults["turret"] == FAULT_MEDIUM:
-		turret_multiplier = 0.65
+	for component in faults.keys():
+		var level: int = faults[component]
+		if level == FAULT_NONE:
+			continue
+		var row := csv_registry.get_fault_row(component, level) if csv_registry != null else {}
+		speed_multiplier = minf(speed_multiplier, csv_registry.get_float(row, "speed_multiplier", speed_multiplier) if csv_registry != null else speed_multiplier)
+		acceleration_multiplier = minf(acceleration_multiplier, csv_registry.get_float(row, "acceleration_multiplier", acceleration_multiplier) if csv_registry != null else acceleration_multiplier)
+		energy_multiplier = minf(energy_multiplier, csv_registry.get_float(row, "energy_multiplier", energy_multiplier) if csv_registry != null else energy_multiplier)
+		turret_multiplier = minf(turret_multiplier, csv_registry.get_float(row, "turret_multiplier", turret_multiplier) if csv_registry != null else turret_multiplier)
 
 	tank.apply_fault_modifiers(speed_multiplier, acceleration_multiplier, energy_multiplier)
 	turret.fault_turn_multiplier = turret_multiplier

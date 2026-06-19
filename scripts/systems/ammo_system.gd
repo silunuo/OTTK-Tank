@@ -68,6 +68,9 @@ var reload := ReloadMinigame.new()
 ## 弹药表 { ammo_id: AmmoData }
 var ammo_data: Dictionary = {}
 
+## CSV 注册表提供弹药配置
+var csv_registry: CsvDataRegistry
+
 ## 坦克引用，用于热量、能量和锁输入
 var tank: TankController
 
@@ -77,10 +80,6 @@ var turret: TurretController
 # ============================================================
 # 生命周期
 # ============================================================
-
-func _ready() -> void:
-	_load_ammo_data()
-
 
 func _process(delta: float) -> void:
 	if tank == null or turret == null:
@@ -98,17 +97,11 @@ func _process(delta: float) -> void:
 # 初始化
 # ============================================================
 
-func setup(tank_ref: TankController, turret_ref: TurretController) -> void:
+func setup(tank_ref: TankController, turret_ref: TurretController, registry: CsvDataRegistry) -> void:
 	tank = tank_ref
 	turret = turret_ref
-
-
-func _load_ammo_data() -> void:
-	ammo_data = {
-		"ap": load("res://data/ammo_ap.tres"),
-		"he": load("res://data/ammo_he.tres"),
-		"shotgun": load("res://data/ammo_shotgun.tres")
-	}
+	csv_registry = registry
+	ammo_data = csv_registry.make_ammo_map()
 
 
 # ============================================================
