@@ -156,6 +156,7 @@ func _effective_move_speed() -> float:
 ## 火控舷窗读取的红点信息
 func get_fire_control_signature() -> Dictionary:
 	return {
+		"kind": "enemy",
 		"size_bias": data.fire_control_size_bias if data != null else 1.0,
 		"threat": 1.0,
 		"attached": false,

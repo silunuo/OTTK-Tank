@@ -25,12 +25,14 @@ func _build_runtime_nodes() -> void:
 		var visual := Node3D.new()
 		visual.name = "Visual"
 		add_child(visual)
-		ProceduralVisuals.add_box(visual, "Body", Vector3(1.55, 0.55, 1.9), Vector3(0.0, 0.45, 0.0), Color(0.56, 0.12, 0.10))
-		ProceduralVisuals.add_box(visual, "Sensor", Vector3(0.65, 0.18, 0.2), Vector3(0.0, 0.82, -1.0), Color(1.0, 0.1, 0.05))
-		ProceduralVisuals.add_box(visual, "LeftWheel", Vector3(0.22, 0.42, 1.75), Vector3(-0.95, 0.28, 0.0), Color(0.05, 0.05, 0.05))
-		ProceduralVisuals.add_box(visual, "RightWheel", Vector3(0.22, 0.42, 1.75), Vector3(0.95, 0.28, 0.0), Color(0.05, 0.05, 0.05))
+		ProceduralVisuals.add_box(visual, "Body", Vector3(1.85, 0.45, 2.25), Vector3(0.0, 0.38, 0.0), Color(0.30, 0.34, 0.38))
+		ProceduralVisuals.add_box(visual, "FrontPlate", Vector3(1.25, 0.28, 0.42), Vector3(0.0, 0.48, -1.26), Color(0.46, 0.12, 0.10))
+		ProceduralVisuals.add_box(visual, "Sensor", Vector3(0.72, 0.18, 0.18), Vector3(0.0, 0.74, -1.25), Color(1.0, 0.08, 0.04))
+		ProceduralVisuals.add_box(visual, "LeftTrack", Vector3(0.28, 0.38, 2.55), Vector3(-1.08, 0.26, 0.0), Color(0.04, 0.045, 0.04))
+		ProceduralVisuals.add_box(visual, "RightTrack", Vector3(0.28, 0.38, 2.55), Vector3(1.08, 0.26, 0.0), Color(0.04, 0.045, 0.04))
+		ProceduralVisuals.add_cylinder(visual, "Antenna", 0.04, 0.95, Vector3(0.58, 0.95, 0.55), Color(0.10, 0.12, 0.14), 8)
 	if not has_node("CollisionShape3D"):
-		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(1.65, 0.8, 2.0), Vector3(0.0, 0.45, 0.0))
+		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(2.05, 0.75, 2.55), Vector3(0.0, 0.38, 0.0))
 
 
 # ============================================================
@@ -68,3 +70,10 @@ func _shoot() -> void:
 	projectile.life_time = 5.0
 	projectile_container.add_child(projectile)
 	projectile.setup(start, forward, projectile_speed, data.attack_damage, 0.0, "none", self)
+
+
+func get_fire_control_signature() -> Dictionary:
+	var signature := super.get_fire_control_signature()
+	signature["kind"] = "drone"
+	signature["threat"] = 0.95
+	return signature
