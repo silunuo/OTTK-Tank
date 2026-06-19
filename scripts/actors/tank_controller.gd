@@ -70,6 +70,15 @@ var input_locked: bool = false
 ## 功能按钮造成的临时动力倍率
 var movement_power_multiplier: float = 1.0
 
+## 故障系统提供的最高速度倍率
+var fault_speed_multiplier: float = 1.0
+
+## 故障系统提供的加速度倍率
+var fault_acceleration_multiplier: float = 1.0
+
+## 故障系统提供的能量恢复倍率
+var fault_energy_regen_multiplier: float = 1.0
+
 var _recoil_velocity: Vector3 = Vector3.ZERO
 var _recent_impact_timer: float = 0.0
 var _recent_recoil_timer: float = 0.0
@@ -154,12 +163,14 @@ func _read_driver_input() -> void:
 
 
 func _apply_throttle(forward_input: float, delta: float) -> void:
-	var max_forward := balance_data.max_speed * movement_power_multiplier
-	var max_reverse := balance_data.reverse_speed * movement_power_multiplier
+	var power_multiplier := movement_power_multiplier * fault_speed_multiplier
+	var acceleration_multiplier := movement_power_multiplier * fault_acceleration_multiplier
+	var max_forward := balance_data.max_speed * power_multiplier
+	var max_reverse := balance_data.reverse_speed * power_multiplier
 	if forward_input > 0.0:
-		current_speed = move_toward(current_speed, max_forward * forward_input, balance_data.acceleration * movement_power_multiplier * delta)
+		current_speed = move_toward(current_speed, max_forward * forward_input, balance_data.acceleration * acceleration_multiplier * delta)
 	elif forward_input < 0.0:
-		current_speed = move_toward(current_speed, max_reverse * forward_input, balance_data.acceleration * delta)
+		current_speed = move_toward(current_speed, max_reverse * forward_input, balance_data.acceleration * acceleration_multiplier * delta)
 	else:
 		current_speed = move_toward(current_speed, 0.0, balance_data.brake_force * 0.35 * delta)
 
@@ -219,7 +230,7 @@ func _update_heat_energy_and_stability(delta: float) -> void:
 
 	engine_heat = clampf(engine_heat - 6.0 * delta, 0.0, 100.0)
 	cannon_heat = clampf(cannon_heat - 8.0 * delta, 0.0, 100.0)
-	energy = clampf(energy + balance_data.energy_auto_regen * delta, 0.0, balance_data.energy_max)
+	energy = clampf(energy + balance_data.energy_auto_regen * fault_energy_regen_multiplier * delta, 0.0, balance_data.energy_max)
 
 	var target_stability := 100.0
 	target_stability -= speed_norm * 18.0
@@ -282,6 +293,13 @@ func apply_power_slow(multiplier: float, duration: float) -> void:
 	_slow_timer = duration
 
 
+## 故障系统每帧写入的驾驶倍率
+func apply_fault_modifiers(speed_multiplier: float, acceleration_multiplier: float, energy_regen_multiplier: float) -> void:
+	fault_speed_multiplier = speed_multiplier
+	fault_acceleration_multiplier = acceleration_multiplier
+	fault_energy_regen_multiplier = energy_regen_multiplier
+
+
 ## 重开关卡时清空全部临时状态
 func reset_runtime_state(spawn_transform: Transform3D) -> void:
 	global_transform = spawn_transform
@@ -296,6 +314,9 @@ func reset_runtime_state(spawn_transform: Transform3D) -> void:
 	energy = balance_data.energy_max
 	input_locked = false
 	movement_power_multiplier = 1.0
+	fault_speed_multiplier = 1.0
+	fault_acceleration_multiplier = 1.0
+	fault_energy_regen_multiplier = 1.0
 	_recoil_velocity = Vector3.ZERO
 	_recent_impact_timer = 0.0
 	_recent_recoil_timer = 0.0

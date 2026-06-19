@@ -56,6 +56,9 @@ var quick_reload_next: bool = false
 ## 炮手干扰剩余时间
 var gunner_disruption_timer: float = 0.0
 
+## 检修期间阻止装填和开火
+var input_blocked_by_repair: bool = false
+
 ## 装填节奏条规则对象
 var reload := ReloadMinigame.new()
 
@@ -110,6 +113,9 @@ func _load_ammo_data() -> void:
 # ============================================================
 
 func _read_inputs() -> void:
+	if input_blocked_by_repair:
+		return
+
 	if Input.is_action_just_pressed("gunner_ammo_ap"):
 		select_ammo("ap")
 	if Input.is_action_just_pressed("gunner_ammo_he"):

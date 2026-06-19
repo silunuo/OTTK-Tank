@@ -47,6 +47,9 @@ var tank: TankController
 ## 炮弹容器，所有 Projectile 都生成在这里
 var projectile_container: Node3D
 
+## 故障系统提供的炮塔转速倍率
+var fault_turn_multiplier: float = 1.0
+
 var _stabilize_timer: float = 0.0
 
 # ============================================================
@@ -103,7 +106,7 @@ func _update_actual_yaw(delta: float) -> void:
 	var stable_factor := lerpf(turret_min_turn_rate_factor, 1.0, stable_ratio)
 	if _stabilize_timer > 0.0:
 		stable_factor = minf(1.0, stable_factor + 0.25)
-	var effective_turn_rate := deg_to_rad(turret_base_turn_rate_deg) * stable_factor
+	var effective_turn_rate := deg_to_rad(turret_base_turn_rate_deg) * stable_factor * fault_turn_multiplier
 	actual_yaw = _move_toward_angle(actual_yaw, target_yaw, effective_turn_rate * delta)
 	rotation.y = actual_yaw
 
@@ -185,6 +188,7 @@ func reset_runtime_state() -> void:
 	actual_yaw = 0.0
 	pitch_offset = 0.0
 	rotation.y = 0.0
+	fault_turn_multiplier = 1.0
 	_stabilize_timer = 0.0
 
 
