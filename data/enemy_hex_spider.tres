@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hex_spider"
+hp = 24.0
+move_speed = 11.0
+attack_damage = 4.0
+attack_interval = 0.25
+detection_range = 42.0
+fire_control_size_bias = 0.85

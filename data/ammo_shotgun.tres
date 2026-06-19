@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AmmoData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ammo_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "shotgun"
+display_name = "霰弹"
+damage = 9.0
+projectile_speed = 26.0
+blast_radius = 0.0
+pellet_count = 7
+spread_angle = 32.0
+recoil = 0.75
+heat = 14.0
+reload_difficulty = 0.9

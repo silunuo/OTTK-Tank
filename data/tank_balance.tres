@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TankBalanceData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tank_balance_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_speed = 18.0
+acceleration = 22.0
+reverse_speed = 9.0
+brake_force = 30.0
+turn_rate_deg = 95.0
+drift_turn_rate_bonus = 0.45
+drift_speed_threshold = 0.7
+drift_turn_threshold = 0.6
+drift_stability_loss = 25.0
+stability_recover = 30.0
+tank_hp_max = 220.0
+energy_max = 100.0
+energy_auto_regen = 3.0
