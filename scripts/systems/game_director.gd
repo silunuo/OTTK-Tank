@@ -12,6 +12,7 @@ extends Node
 # ============================================================
 
 const AudioFeedbackSystemScript := preload("res://scripts/systems/audio_feedback_system.gd")
+const CombatFeedbackSystemScript := preload("res://scripts/systems/combat_feedback_system.gd")
 
 # ============================================================
 # 运行时节点
@@ -23,6 +24,7 @@ var world_root: Node3D
 var arena: Node3D
 var projectile_container: Node3D
 var enemy_container: Node3D
+var feedback_container: Node3D
 var ui_root: CanvasLayer
 var camera: Camera3D
 var tank: TankController
@@ -30,6 +32,7 @@ var turret: TurretController
 var ammo_system: AmmoSystem
 var fault_system: FaultSystem
 var audio_feedback: Node
+var combat_feedback: Node3D
 var gunner_panel: GunnerPanel
 var objective: ObjectiveBase
 var exit_area: Area3D
@@ -246,8 +249,13 @@ func _create_runtime_tree() -> void:
 	enemy_container.name = "EnemyContainer"
 	world_root.add_child(enemy_container)
 
+	feedback_container = Node3D.new()
+	feedback_container.name = "FeedbackContainer"
+	world_root.add_child(feedback_container)
+
 	_create_camera_and_light()
 	_create_audio_feedback()
+	_create_combat_feedback()
 	_create_tank_and_systems()
 	_create_ui()
 
@@ -290,6 +298,13 @@ func _create_audio_feedback() -> void:
 	audio_feedback.name = "AudioFeedbackSystem"
 	add_child(audio_feedback)
 	audio_feedback.setup(csv_registry)
+
+
+func _create_combat_feedback() -> void:
+	combat_feedback = CombatFeedbackSystemScript.new()
+	combat_feedback.name = "CombatFeedbackSystem"
+	feedback_container.add_child(combat_feedback)
+	combat_feedback.call("setup", csv_registry)
 
 
 func _create_ui() -> void:
@@ -336,6 +351,8 @@ func _load_level(level_index: int) -> bool:
 	_clear_node(arena)
 	_clear_node(projectile_container)
 	_clear_node(enemy_container)
+	if combat_feedback != null:
+		_clear_node(combat_feedback)
 	current_level_root = null
 	if objective != null:
 		objective.queue_free()
@@ -426,6 +443,7 @@ func _spawn_enemy(enemy_id: String, position: Vector3, rotation_y: float) -> voi
 	enemy.global_position = position
 	enemy.rotation.y = rotation_y
 	enemy.died.connect(_on_enemy_died)
+	enemy.damage_taken.connect(_on_enemy_damage_taken)
 
 
 func _create_objective() -> void:
@@ -564,6 +582,13 @@ func _get_ammo_label(ammo_type: String) -> String:
 
 func _on_enemy_died(_enemy: EnemyBase) -> void:
 	tank.energy = clampf(tank.energy + 8.0, 0.0, tank.balance_data.energy_max)
+
+
+func _on_enemy_damage_taken(enemy: EnemyBase, amount: float, hp_before: float, hp_after: float, infusion: String) -> void:
+	if combat_feedback != null:
+		combat_feedback.call("show_enemy_damage", enemy, amount, hp_before, hp_after, infusion)
+	if gunner_panel != null:
+		gunner_panel.show_event("%s -%d HP %.0f" % [_get_hit_target_label(enemy), roundi(amount), hp_after], Color(1.0, 0.34, 0.08), 1.0)
 
 
 func _on_objective_completed(reason: String) -> void:

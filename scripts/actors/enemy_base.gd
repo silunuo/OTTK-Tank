@@ -11,6 +11,9 @@ extends CharacterBody3D
 ## 敌人死亡时发出，目标系统和 GameDirector 用它刷新目标
 signal died(enemy: EnemyBase)
 
+## 敌人受击时发出，反馈系统显示伤害、血条和命中状态
+signal damage_taken(enemy: EnemyBase, amount: float, hp_before: float, hp_after: float, infusion: String)
+
 # ============================================================
 # 配置参数
 # ============================================================
@@ -112,12 +115,16 @@ func _move_flat(direction: Vector3, move_speed: float) -> void:
 func take_damage(amount: float, infusion: String = "none", _source: Node = null) -> void:
 	if hp <= 0.0:
 		return
-	hp = maxf(hp - amount, 0.0)
+	var hp_before := hp
+	var real_damage := minf(amount, hp)
+	hp = maxf(hp - real_damage, 0.0)
 	if infusion == "electro":
 		stun_timer = maxf(stun_timer, 1.4)
 	elif infusion == "fire":
 		burn_timer = maxf(burn_timer, 4.0)
 		fire_slow_timer = maxf(fire_slow_timer, 4.0)
+	_flash_hit()
+	emit_signal("damage_taken", self, real_damage, hp_before, hp, infusion)
 	if hp <= 0.0:
 		_die()
 
@@ -140,8 +147,47 @@ func _update_status_effects(delta: float) -> void:
 
 
 func _die() -> void:
+	_spawn_death_debris()
 	emit_signal("died", self)
 	queue_free()
+
+
+func _flash_hit() -> void:
+	var visual := get_node_or_null("Visual")
+	if visual == null:
+		return
+	var restore_items: Array[Dictionary] = []
+	for child in visual.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		var material := mesh_instance.material_override as StandardMaterial3D
+		if material == null:
+			continue
+		var original := material
+		var flash_material := material.duplicate() as StandardMaterial3D
+		flash_material.albedo_color = Color(1.0, 0.18, 0.08)
+		mesh_instance.material_override = flash_material
+		restore_items.append({"mesh": mesh_instance, "material": original})
+	await get_tree().create_timer(data.hit_flash_time if data != null else 0.12).timeout
+	for item in restore_items:
+		var mesh := item["mesh"] as MeshInstance3D
+		if is_instance_valid(mesh):
+			mesh.material_override = item["material"]
+
+
+func _spawn_death_debris() -> void:
+	if get_parent() == null:
+		return
+	var debris := Node3D.new()
+	debris.name = "%sDebris" % name
+	debris.global_position = global_position
+	get_parent().add_child(debris)
+	var color := Color(0.25, 0.08, 0.06)
+	for index in range(4):
+		var piece := ProceduralVisuals.add_box(debris, "Piece%d" % index, Vector3(0.32, 0.18, 0.42), Vector3(randf_range(-0.45, 0.45), 0.18, randf_range(-0.45, 0.45)), color)
+		piece.rotation_degrees = Vector3(randf_range(-18.0, 18.0), randf_range(0.0, 180.0), randf_range(-18.0, 18.0))
+	var tween := debris.create_tween()
+	tween.tween_interval(data.death_debris_time if data != null else 0.8)
+	tween.tween_callback(debris.queue_free)
 
 
 func _effective_move_speed() -> float:
@@ -158,7 +204,7 @@ func get_fire_control_signature() -> Dictionary:
 	return {
 		"kind": "enemy",
 		"size_bias": data.fire_control_size_bias if data != null else 1.0,
-		"threat": 1.0,
+		"threat": data.threat if data != null else 1.0,
 		"attached": false,
 		"hp_ratio": hp / maxf(data.hp, 0.01) if data != null else 1.0
 	}
