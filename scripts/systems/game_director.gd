@@ -48,13 +48,13 @@ var current_level_index: int = 0
 var _levels := [
 	{
 		"name": "废弃车库外环",
-		"drone_positions": [Vector3(-8.0, 0.0, -8.0), Vector3(7.0, 0.0, -11.0), Vector3(11.0, 0.0, 4.0)],
+		"drone_positions": [Vector3(-12.0, 0.0, -13.0), Vector3(14.0, 0.0, -18.0)],
 		"spider_positions": []
 	},
 	{
 		"name": "荒原碎铁带",
-		"drone_positions": [Vector3(-9.0, 0.0, -9.0), Vector3(8.5, 0.0, -12.0), Vector3(12.0, 0.0, 5.0)],
-		"spider_positions": [Vector3(-4.0, 0.0, 6.0), Vector3(3.5, 0.0, 8.0), Vector3(9.0, 0.0, -2.0)]
+		"drone_positions": [Vector3(-14.0, 0.0, -15.0), Vector3(17.0, 0.0, -19.0)],
+		"spider_positions": [Vector3(-8.0, 0.0, 13.0), Vector3(11.0, 0.0, 9.0)]
 	}
 ]
 
@@ -151,7 +151,7 @@ func _create_camera_and_light() -> void:
 	camera.name = "MainCamera"
 	camera.current = true
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 31.0
+	camera.size = 43.0
 	world_root.add_child(camera)
 
 	var light := DirectionalLight3D.new()
@@ -241,21 +241,22 @@ func _load_level(level_index: int) -> void:
 
 
 func _build_arena() -> void:
-	ProceduralVisuals.add_static_box(arena, "Ground", Vector3(44.0, 0.18, 44.0), Vector3(0.0, -0.09, 0.0), Color(0.18, 0.21, 0.17))
-	ProceduralVisuals.add_static_box(arena, "NorthWall", Vector3(44.0, 1.8, 0.8), Vector3(0.0, 0.9, -22.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "SouthWall", Vector3(44.0, 1.8, 0.8), Vector3(0.0, 0.9, 22.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "WestWall", Vector3(0.8, 1.8, 44.0), Vector3(-22.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
-	ProceduralVisuals.add_static_box(arena, "EastWall", Vector3(0.8, 1.8, 44.0), Vector3(22.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "Ground", Vector3(76.0, 0.18, 76.0), Vector3(0.0, -0.09, 0.0), Color(0.18, 0.21, 0.17))
+	ProceduralVisuals.add_static_box(arena, "NorthWall", Vector3(76.0, 1.8, 0.8), Vector3(0.0, 0.9, -38.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "SouthWall", Vector3(76.0, 1.8, 0.8), Vector3(0.0, 0.9, 38.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "WestWall", Vector3(0.8, 1.8, 76.0), Vector3(-38.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
+	ProceduralVisuals.add_static_box(arena, "EastWall", Vector3(0.8, 1.8, 76.0), Vector3(38.0, 0.9, 0.0), Color(0.25, 0.24, 0.22))
 
-	ProceduralVisuals.add_static_box(arena, "WreckA", Vector3(5.2, 1.0, 1.4), Vector3(-5.5, 0.5, -3.5), Color(0.26, 0.22, 0.18))
-	ProceduralVisuals.add_static_box(arena, "WreckB", Vector3(2.0, 1.2, 4.6), Vector3(5.0, 0.6, 3.8), Color(0.20, 0.23, 0.24))
-	ProceduralVisuals.add_static_box(arena, "ConcreteBlock", Vector3(3.5, 1.5, 2.2), Vector3(0.0, 0.75, -10.0), Color(0.33, 0.34, 0.32))
+	ProceduralVisuals.add_static_box(arena, "WreckA", Vector3(7.2, 1.0, 1.6), Vector3(-11.0, 0.5, -5.5), Color(0.26, 0.22, 0.18))
+	ProceduralVisuals.add_static_box(arena, "WreckB", Vector3(2.2, 1.2, 6.2), Vector3(9.0, 0.6, 6.5), Color(0.20, 0.23, 0.24))
+	ProceduralVisuals.add_static_box(arena, "ConcreteBlock", Vector3(5.0, 1.5, 2.6), Vector3(1.0, 0.75, -17.0), Color(0.33, 0.34, 0.32))
+	ProceduralVisuals.add_static_box(arena, "ScrapLine", Vector3(8.5, 1.0, 1.3), Vector3(18.0, 0.5, -4.0), Color(0.24, 0.25, 0.21))
 
-	exit_area = ProceduralVisuals.add_area_box(arena, "ExitArea", Vector3(4.5, 0.25, 4.5), Vector3(15.0, 0.05, -16.0), Color(0.1, 0.55, 0.22, 0.55))
+	exit_area = ProceduralVisuals.add_area_box(arena, "ExitArea", Vector3(5.8, 0.25, 5.8), Vector3(27.0, 0.05, -30.0), Color(0.1, 0.55, 0.22, 0.55))
 
 
 func _reset_player_state() -> void:
-	var spawn := Transform3D(Basis.IDENTITY, Vector3(-14.0, 0.0, 14.0))
+	var spawn := Transform3D(Basis.IDENTITY, Vector3(-27.0, 0.0, 27.0))
 	tank.reset_runtime_state(spawn)
 	turret.reset_runtime_state()
 	ammo_system.reset_runtime_state()
@@ -353,7 +354,7 @@ func _spawn_big_explosion(position: Vector3) -> void:
 func _check_boundary_failure() -> void:
 	if game_state != GameState.RUNNING or tank == null:
 		return
-	if absf(tank.global_position.x) > 24.0 or absf(tank.global_position.z) > 24.0:
+	if absf(tank.global_position.x) > 40.0 or absf(tank.global_position.z) > 40.0:
 		_fail("离开关卡边界")
 
 
@@ -372,7 +373,7 @@ func _update_camera() -> void:
 	if camera == null or tank == null:
 		return
 	var target := tank.global_position
-	camera.global_position = target + Vector3(-2.5, 28.0, 18.0)
+	camera.global_position = target + Vector3(-3.5, 38.0, 24.0)
 	camera.look_at(target + Vector3(1.5, 0.0, -1.0), Vector3.UP)
 
 
