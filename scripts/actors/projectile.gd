@@ -9,6 +9,13 @@ class_name Projectile
 extends Area3D
 
 # ============================================================
+# 信号
+# ============================================================
+
+## 炮弹命中后发出，GameDirector 用它更新右侧事件提示
+signal impacted(ammo_type: String, infusion: String, hit_position: Vector3, blast_radius: float, hit_target: Object)
+
+# ============================================================
 # 依赖
 # ============================================================
 
@@ -131,6 +138,7 @@ func _raycast_step(from: Vector3, to: Vector3) -> Dictionary:
 
 func _impact(collider: Object) -> void:
 	var damage_target := _resolve_damage_target(collider)
+	var reported_target: Object = damage_target if damage_target != null else collider
 	if damage_target != null:
 		damage_target.take_damage(damage, infusion, self)
 
@@ -138,6 +146,7 @@ func _impact(collider: Object) -> void:
 		_apply_blast_damage()
 
 	_spawn_impact_flash()
+	emit_signal("impacted", ammo_type, infusion, global_position, blast_radius, reported_target)
 	queue_free()
 
 

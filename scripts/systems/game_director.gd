@@ -214,6 +214,7 @@ func _connect_systems() -> void:
 	tank.destroyed.connect(_on_tank_destroyed)
 	tank.damage_taken.connect(_on_tank_damage_taken)
 	tank.impact_event.connect(_on_tank_impact)
+	turret.projectile_impacted.connect(_on_projectile_impacted)
 	gunner_panel.red_self_destruct_pressed.connect(_start_self_destruct)
 
 
@@ -393,6 +394,39 @@ func _on_tank_impact(power: float) -> void:
 	fault_system.register_collision(power)
 	if gunner_panel != null and gunner_panel.fire_control != null:
 		gunner_panel.fire_control.add_screen_jitter(0.35, power * 18.0)
+
+
+func _on_projectile_impacted(ammo_type: String, _infusion: String, _hit_position: Vector3, _blast_radius: float, hit_target: Object) -> void:
+	if gunner_panel == null:
+		return
+	var target_label := _get_hit_target_label(hit_target)
+	var ammo_label := _get_ammo_label(ammo_type)
+	var color := Color(1.0, 0.72, 0.16)
+	if ammo_type == "he":
+		color = Color(1.0, 0.38, 0.1)
+	elif ammo_type == "shotgun":
+		color = Color(1.0, 0.86, 0.28)
+	gunner_panel.show_event("命中: %s %s" % [target_label, ammo_label], color, 1.15)
+
+
+func _get_hit_target_label(hit_target: Object) -> String:
+	if hit_target is HexSpider:
+		return "蜘蛛"
+	if hit_target is PatrolDrone:
+		return "无人车"
+	if hit_target is EnemyBase:
+		return "敌人"
+	return "障碍"
+
+
+func _get_ammo_label(ammo_type: String) -> String:
+	match ammo_type:
+		"he":
+			return "高爆"
+		"shotgun":
+			return "霰弹"
+		_:
+			return "AP"
 
 
 func _on_enemy_died(_enemy: EnemyBase) -> void:

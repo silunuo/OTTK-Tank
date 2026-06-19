@@ -15,6 +15,9 @@ extends Node3D
 ## 成功生成炮弹后发出，UI 和调试面板可播放反馈
 signal projectile_spawned(projectile: Projectile)
 
+## 炮弹命中后转发，GameDirector 用它统一处理 UI 提示
+signal projectile_impacted(ammo_type: String, infusion: String, hit_position: Vector3, blast_radius: float, hit_target: Object)
+
 # ============================================================
 # 配置参数
 # ============================================================
@@ -159,8 +162,13 @@ func _spawn_single_projectile(slot: AmmoSlot, start_position: Vector3, forward: 
 	var projectile := Projectile.new()
 	projectile.name = "Projectile_%s" % ammo.id
 	projectile_container.add_child(projectile)
+	projectile.impacted.connect(_on_projectile_impacted)
 	projectile.setup(start_position, forward, speed, damage, ammo.blast_radius, slot.infusion, tank, ammo.id)
 	emit_signal("projectile_spawned", projectile)
+
+
+func _on_projectile_impacted(shell_ammo_type: String, shell_infusion: String, hit_position: Vector3, radius: float, hit_target: Object) -> void:
+	emit_signal("projectile_impacted", shell_ammo_type, shell_infusion, hit_position, radius, hit_target)
 
 
 # ============================================================
