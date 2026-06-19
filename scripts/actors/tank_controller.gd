@@ -192,7 +192,7 @@ func _update_turn(delta: float) -> void:
 	rotation.y -= turn_input * rate * speed_factor * delta
 
 
-func _apply_motion(delta: float) -> void:
+func _apply_motion(_delta: float) -> void:
 	var forward := -global_transform.basis.z.normalized()
 	velocity = forward * current_speed + _recoil_velocity
 	velocity.y = 0.0

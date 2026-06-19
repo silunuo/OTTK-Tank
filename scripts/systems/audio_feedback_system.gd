@@ -49,7 +49,7 @@ func setup(registry: CsvDataRegistry) -> void:
 
 func _make_stream(row: Dictionary) -> AudioStreamWAV:
 	var config := SFXRConfig.new()
-	config.wave_type = _get_wave_type(csv_registry.get_string(row, "wave_type"))
+	config.wave_type = _get_wave_type(csv_registry.get_string(row, "wave_type")) as SFXRConfig.WaveType
 	config.sound_vol = csv_registry.get_float(row, "volume", 0.5)
 	config.p_base_freq = csv_registry.get_float(row, "base_freq", 0.3)
 	config.p_env_attack = csv_registry.get_float(row, "env_attack", 0.0)

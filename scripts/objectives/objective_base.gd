@@ -9,9 +9,11 @@ extends Node
 # ============================================================
 
 ## 目标完成时发出，GameDirector 切换胜利状态
+@warning_ignore("unused_signal")
 signal completed(reason: String)
 
 ## 目标失败时发出，GameDirector 切换失败状态
+@warning_ignore("unused_signal")
 signal failed(reason: String)
 
 # ============================================================
