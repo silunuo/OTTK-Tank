@@ -182,7 +182,7 @@ func request_fire() -> void:
 		emit_signal("dry_fire")
 		return
 
-	var slot := ammo_queue.pop_front()
+	var slot: AmmoSlot = ammo_queue.pop_front()
 	if overpressure_next:
 		slot.overpressure = true
 		slot.damage_mult *= 1.35

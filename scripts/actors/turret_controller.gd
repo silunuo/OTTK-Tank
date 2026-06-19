@@ -133,7 +133,7 @@ func spawn_projectile(slot: AmmoSlot) -> void:
 		return
 
 	var forward := get_forward()
-	var pellet_count := max(1, ammo.pellet_count)
+	var pellet_count: int = max(1, ammo.pellet_count)
 	var spread := deg_to_rad(ammo.spread_angle)
 	for index in range(pellet_count):
 		var pellet_forward := forward

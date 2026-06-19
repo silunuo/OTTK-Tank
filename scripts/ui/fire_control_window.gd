@@ -102,7 +102,7 @@ func _scan_enemies() -> void:
 		if absf(bearing) > half_fov:
 			continue
 
-		var signature := enemy.get_fire_control_signature() if enemy.has_method("get_fire_control_signature") else {}
+		var signature: Dictionary = enemy.get_fire_control_signature() if enemy.has_method("get_fire_control_signature") else {}
 		var x := 0.5 + bearing / half_fov * 0.5
 		var point_size := lerpf(18.0, 4.0, clampf(distance / scan_max_distance, 0.0, 1.0))
 		point_size *= float(signature.get("size_bias", 1.0))

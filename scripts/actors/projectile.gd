@@ -137,7 +137,7 @@ func _resolve_damage_target(collider: Object) -> Object:
 	if collider.has_method("take_damage"):
 		return collider
 	if collider is Node:
-		var parent := collider.get_parent()
+		var parent: Node = collider.get_parent()
 		if parent != null and parent.has_method("take_damage"):
 			return parent
 	return null

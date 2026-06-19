@@ -248,7 +248,7 @@ func _on_gunner_disrupted(duration: float, amount: float) -> void:
 
 
 func _on_fault_changed(summary: Dictionary) -> void:
-	var worst_name := summary.get("worst_name", "无")
+	var worst_name: String = str(summary.get("worst_name", "无"))
 	var level := int(summary.get("worst_level", 0))
 	var level_text := "无" if level == 0 else ("轻故障" if level == 1 else "中故障")
 	fault_label.text = "故障: %s %s" % [worst_name, level_text]
