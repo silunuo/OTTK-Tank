@@ -21,6 +21,7 @@ var _lower_joints: Array[Node3D] = []
 var _foot_joints: Array[Node3D] = []
 var _leg_base_angles: Array[float] = []
 var _walk_phase: float = 0.0
+var _recover_timer: float = 0.0
 
 # ============================================================
 # 节点搭建
@@ -78,29 +79,89 @@ func _build_runtime_nodes() -> void:
 # ============================================================
 
 func _enemy_process(delta: float) -> void:
-	if tank == null:
+	if tank == null or data == null:
 		return
 	var to_tank := tank.global_position - global_position
 	var distance := to_tank.length()
-	if attached:
-		_update_attached(delta)
-		_animate_legs(delta, true, true)
+	if _is_ai_state_active("Assess"):
+		_assess_target(delta, distance)
+		return
+	if _is_ai_state_active("Search"):
+		_search_target(delta, to_tank, distance)
+		return
+	if _is_ai_state_active("Move"):
+		_chase_target(delta, to_tank, distance)
+		return
+	if _is_ai_state_active("Attack"):
+		_attack_attached(delta, to_tank)
+		return
+	if _is_ai_state_active("Recover"):
+		_recover_after_detach(delta, to_tank, distance)
 		return
 
-	if distance <= attach_distance:
-		attached = true
-		_attach_side = Vector3(to_tank.x, 0.0, to_tank.z).normalized()
-		if _attach_side.length_squared() < 0.01:
-			_attach_side = Vector3.RIGHT
-		_update_attached(delta)
-		_animate_legs(delta, true, true)
-		return
 
+func _assess_target(delta: float, distance: float) -> void:
+	attached = false
+	velocity = Vector3.ZERO
+	move_and_slide()
+	_animate_legs(delta, false, false)
+	if distance <= data.detection_range:
+		_send_ai_event(&"target_seen")
+	else:
+		_send_ai_event(&"target_lost")
+
+
+func _search_target(delta: float, to_tank: Vector3, distance: float) -> void:
+	attached = false
+	if distance <= data.detection_range:
+		_send_ai_event(&"target_seen")
+		return
+	var sweep := sin(Time.get_ticks_msec() * 0.002 + float(get_instance_id() % 19)) * 0.85
+	var search_direction := -global_transform.basis.z.rotated(Vector3.UP, sweep)
+	if to_tank.length_squared() < data.detection_range * data.detection_range * 1.8:
+		search_direction = search_direction.lerp(to_tank, 0.3)
+	_move_flat(search_direction, _effective_move_speed() * data.search_speed_multiplier)
+	_animate_legs(delta, true, false)
+
+
+func _chase_target(delta: float, to_tank: Vector3, distance: float) -> void:
+	attached = false
+	if distance > data.detection_range * 1.3:
+		_send_ai_event(&"target_lost")
+		return
+	if distance <= _get_attach_distance():
+		_send_ai_event(&"attack_ready")
+		return
 	var wobble := sin(Time.get_ticks_msec() * 0.006 + float(get_instance_id() % 13)) * 0.35
 	var chase_direction := to_tank.rotated(Vector3.UP, wobble)
 	_face_tank()
 	_move_flat(chase_direction, _effective_move_speed())
 	_animate_legs(delta, true, false)
+
+
+func _attack_attached(delta: float, to_tank: Vector3) -> void:
+	if not attached:
+		attached = true
+		_attach_side = Vector3(to_tank.x, 0.0, to_tank.z).normalized()
+		if _attach_side.length_squared() < 0.01:
+			_attach_side = Vector3.RIGHT
+	_update_attached(delta)
+	_animate_legs(delta, true, true)
+
+
+func _recover_after_detach(delta: float, to_tank: Vector3, distance: float) -> void:
+	attached = false
+	_recover_timer = maxf(_recover_timer - delta, 0.0)
+	if distance > data.detection_range * 1.4:
+		_send_ai_event(&"target_lost")
+		return
+	var away := -to_tank
+	var side := to_tank.cross(Vector3.UP) * 0.35
+	_face_tank()
+	_move_flat(away + side, _effective_move_speed() * 0.55)
+	_animate_legs(delta, true, false)
+	if _recover_timer <= 0.0:
+		_send_ai_event(&"recover_done")
 
 
 func _update_attached(delta: float) -> void:
@@ -112,8 +173,16 @@ func _update_attached(delta: float) -> void:
 
 func take_damage(amount: float, infusion: String = "none", source: Node = null) -> void:
 	super.take_damage(amount, infusion, source)
-	if hp > 0.0 and amount >= 9.0:
+	if hp > 0.0 and (amount >= 9.0 or infusion == "electro"):
 		attached = false
+		_recover_timer = data.recover_duration if data != null else 0.55
+		_send_ai_event(&"attack_done")
+
+
+func _get_attach_distance() -> float:
+	if data != null and data.attach_distance > 0.0:
+		return data.attach_distance
+	return attach_distance
 
 
 func _animate_legs(delta: float, moving: bool, attached_mode: bool) -> void:

@@ -43,7 +43,7 @@ const TABLE_SPECS := {
 	"enemy": {
 		"path": "res://data/csv/enemy.csv",
 		"key": "id",
-		"required": ["id", "display_name", "hp", "move_speed", "attack_damage", "attack_interval", "detection_range", "fire_control_size_bias", "threat", "body_scale", "hit_flash_time", "death_debris_time"]
+		"required": ["id", "display_name", "hp", "move_speed", "attack_damage", "attack_interval", "detection_range", "fire_control_size_bias", "threat", "body_scale", "hit_flash_time", "death_debris_time", "ideal_distance", "projectile_speed", "attach_distance", "search_speed_multiplier", "recover_duration"]
 	},
 	"fault": {
 		"path": "res://data/csv/fault.csv",
@@ -295,6 +295,11 @@ func make_enemy_data(id: String) -> EnemyData:
 	data.body_scale = get_float(record, "body_scale", data.body_scale)
 	data.hit_flash_time = get_float(record, "hit_flash_time", data.hit_flash_time)
 	data.death_debris_time = get_float(record, "death_debris_time", data.death_debris_time)
+	data.ideal_distance = get_float(record, "ideal_distance", data.ideal_distance)
+	data.projectile_speed = get_float(record, "projectile_speed", data.projectile_speed)
+	data.attach_distance = get_float(record, "attach_distance", data.attach_distance)
+	data.search_speed_multiplier = get_float(record, "search_speed_multiplier", data.search_speed_multiplier)
+	data.recover_duration = get_float(record, "recover_duration", data.recover_duration)
 	return data
 
 

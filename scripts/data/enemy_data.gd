@@ -43,3 +43,18 @@ extends Resource
 
 ## 死亡残骸保留时间
 @export var death_debris_time: float = 0.8
+
+## 无人车进入交战后希望保持的距离
+@export var ideal_distance: float = 18.0
+
+## 无人车敌弹飞行速度
+@export var projectile_speed: float = 16.0
+
+## 蜘蛛进入贴车攻击的距离
+@export var attach_distance: float = 2.2
+
+## 搜索状态下的移动速度倍率
+@export var search_speed_multiplier: float = 0.75
+
+## 攻击后进入恢复状态的时间
+@export var recover_duration: float = 0.6
