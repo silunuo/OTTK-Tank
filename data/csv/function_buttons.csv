@@ -1,7 +1,7 @@
 id,display_name,hotkey,cooldown,duration,cost,value,ui_color
-force_cooldown,冷却,1,8,2,0,35,4aa8ff
-overpressure,超压,2,5,0,0,1.35,ff7a2a
-quick_reload,快装,3,5,0,0,0.72,ffd13b
-repair,检修,4,0,0,0,1,7af2a2
-stabilize,稳定,5,8,1.5,0,0.25,8fd4ff
-clear_jam,排膛,6,2,0,0,1,ff5555
+force_cooldown,冷却,Num1,8,2,0,35,4aa8ff
+overpressure,超压,Num2,5,0,0,1.35,ff7a2a
+quick_reload,快装,Num3,5,0,0,0.72,ffd13b
+repair,检修,Num4,0,0,0,1,7af2a2
+stabilize,稳定,Num5,8,1.5,0,0.25,8fd4ff
+clear_jam,排膛,Num6,2,0,0,1,ff5555

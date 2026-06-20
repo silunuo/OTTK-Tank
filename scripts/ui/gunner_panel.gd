@@ -45,6 +45,14 @@ var _reload_was_jammed: bool = false
 var _function_rows: Dictionary = {}
 var _function_buttons: Dictionary = {}
 var _function_cooldowns: Dictionary = {}
+var _function_action_ids := {
+	"gunner_function_1": "force_cooldown",
+	"gunner_function_2": "overpressure",
+	"gunner_function_3": "quick_reload",
+	"gunner_function_4": "repair",
+	"gunner_function_5": "stabilize",
+	"gunner_function_6": "clear_jam"
+}
 
 # ============================================================
 # 生命周期
@@ -55,6 +63,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_read_function_hotkeys()
 	_update_event_timer(delta)
 	_update_function_buttons(delta)
 	if tank == null:
@@ -325,6 +334,14 @@ func _update_function_buttons(delta: float) -> void:
 		button.text = "%s %s %.0f" % [hotkey, display_name, ceilf(cooldown)] if cooldown > 0.0 else "%s %s" % [hotkey, display_name]
 
 
+func _read_function_hotkeys() -> void:
+	if tank == null or csv_registry == null:
+		return
+	for action_name in _function_action_ids.keys():
+		if Input.is_action_just_pressed(action_name):
+			_activate_function_button(str(_function_action_ids[action_name]))
+
+
 func _activate_function_button(function_id: String) -> void:
 	if tank == null or ammo_system == null or turret == null or csv_registry == null:
 		return
@@ -446,4 +463,4 @@ func _on_repair_changed(target: String, progress: float, active: bool) -> void:
 
 
 func _on_repair_button_pressed() -> void:
-	fault_label.text = "按住 U 检修"
+	fault_label.text = "按住 U / 小键4 检修"

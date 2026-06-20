@@ -133,17 +133,6 @@ func _read_inputs() -> void:
 	if Input.is_action_just_pressed("driver_infusion_fire"):
 		apply_driver_infusion("fire")
 
-	if Input.is_action_just_pressed("gunner_function_1"):
-		force_cooldown()
-	if Input.is_action_just_pressed("gunner_function_2"):
-		enable_overpressure()
-	if Input.is_action_just_pressed("gunner_function_3"):
-		enable_quick_reload()
-	if Input.is_action_just_pressed("gunner_function_5"):
-		turret.apply_turret_stabilize(1.5)
-	if Input.is_action_just_pressed("gunner_function_6"):
-		clear_jam()
-
 
 # ============================================================
 # 装填和队列
