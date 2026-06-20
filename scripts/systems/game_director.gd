@@ -448,7 +448,7 @@ func _spawn_enemy(enemy_id: String, position: Vector3, rotation_y: float) -> voi
 		_:
 			enemy = PatrolDrone.new()
 			enemy.name = "PatrolDrone"
-	enemy.setup(csv_registry.make_enemy_data(enemy_id), tank, projectile_container)
+	enemy.setup(csv_registry.make_enemy_data(enemy_id), csv_registry.make_enemy_ai_profile(enemy_id), csv_registry.make_squad_ai_profile("default"), tank, projectile_container)
 	enemy_container.add_child(enemy)
 	enemy.global_position = position
 	enemy.rotation.y = rotation_y

@@ -24,6 +24,12 @@ signal ai_state_changed(state_name: String)
 ## 敌人数值资源
 @export var data: EnemyData
 
+## 敌人 AI 配置，全部来自 enemy_ai.csv
+var ai_profile: EnemyAIProfile
+
+## 小队配置，全部来自 squad_ai.csv
+var squad_profile: SquadAIProfile
+
 # ============================================================
 # 运行时
 # ============================================================
@@ -49,9 +55,18 @@ var fire_slow_timer: float = 0.0
 ## 敌人自己的 Godot State Charts 状态图
 var ai_chart: StateChart
 
+## 运行时黑板，集中保存感知、记忆、受击、卡住和战术
+var blackboard := EnemyBlackboard.new()
+
+## 随机权重决策脑，定期向状态图发送战术事件
+var decision_brain := EnemyDecisionBrain.new()
+
 var _burn_tick_accum: float = 0.0
 var _ai_states: Dictionary = {}
 var _ai_state_name: String = ""
+var _last_tactic_name: String = ""
+var _last_sense_name: String = ""
+var _last_status_name: String = ""
 
 # ============================================================
 # 生命周期
@@ -69,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	_update_status_effects(delta)
 	if hp <= 0.0:
 		return
+	_update_ai_layers(delta)
 	if stun_timer > 0.0:
 		if not _is_ai_state_active("Disabled"):
 			_send_ai_event(&"disabled")
@@ -84,11 +100,14 @@ func _physics_process(delta: float) -> void:
 # 初始化
 # ============================================================
 
-func setup(enemy_data: EnemyData, tank_ref: TankController, projectile_root: Node3D) -> void:
+func setup(enemy_data: EnemyData, ai_profile_data: EnemyAIProfile, squad_profile_data: SquadAIProfile, tank_ref: TankController, projectile_root: Node3D) -> void:
 	data = enemy_data
+	ai_profile = ai_profile_data
+	squad_profile = squad_profile_data
 	tank = tank_ref
 	projectile_container = projectile_root
 	hp = data.hp
+	decision_brain.setup(hash("%s:%d" % [data.id, get_instance_id()]))
 
 
 func _build_runtime_nodes() -> void:
@@ -108,40 +127,85 @@ func _build_ai_state_chart() -> void:
 
 	var root := _make_compound_state("Root")
 	var alive := _make_compound_state("Alive")
-	var assess := _make_atomic_state("Assess")
+	var active := _make_parallel_state("Active")
+	var sense_layer := _make_compound_state("SenseLayer")
+	var unaware := _make_atomic_state("Unaware")
+	var suspicious := _make_atomic_state("Suspicious")
+	var tracking := _make_atomic_state("Tracking")
+	var lost := _make_atomic_state("Lost")
+	var tactic_layer := _make_compound_state("TacticLayer")
+	var patrol := _make_atomic_state("Patrol")
 	var search := _make_atomic_state("Search")
-	var engage := _make_compound_state("Engage")
-	var move := _make_atomic_state("Move")
+	var approach := _make_atomic_state("Approach")
+	var flank := _make_atomic_state("Flank")
+	var suppress := _make_atomic_state("Suppress")
 	var attack := _make_atomic_state("Attack")
+	var pounce := _make_atomic_state("Pounce")
+	var retreat := _make_atomic_state("Retreat")
+	var regroup := _make_atomic_state("Regroup")
 	var recover := _make_atomic_state("Recover")
+	var unstuck := _make_atomic_state("Unstuck")
+	var status_layer := _make_compound_state("StatusLayer")
+	var normal := _make_atomic_state("Normal")
+	var burning := _make_atomic_state("Burning")
+	var electro := _make_atomic_state("Electro")
 	var disabled := _make_atomic_state("Disabled")
 	var dead := _make_atomic_state("Dead")
 
 	ai_chart.add_child(root)
 	root.add_child(alive)
 	root.add_child(dead)
-	alive.add_child(assess)
-	alive.add_child(search)
-	alive.add_child(engage)
+	alive.add_child(active)
 	alive.add_child(disabled)
-	engage.add_child(move)
-	engage.add_child(attack)
-	engage.add_child(recover)
+	active.add_child(sense_layer)
+	active.add_child(tactic_layer)
+	active.add_child(status_layer)
+	sense_layer.add_child(unaware)
+	sense_layer.add_child(suspicious)
+	sense_layer.add_child(tracking)
+	sense_layer.add_child(lost)
+	tactic_layer.add_child(patrol)
+	tactic_layer.add_child(search)
+	tactic_layer.add_child(approach)
+	tactic_layer.add_child(flank)
+	tactic_layer.add_child(suppress)
+	tactic_layer.add_child(attack)
+	tactic_layer.add_child(pounce)
+	tactic_layer.add_child(retreat)
+	tactic_layer.add_child(regroup)
+	tactic_layer.add_child(recover)
+	tactic_layer.add_child(unstuck)
+	status_layer.add_child(normal)
+	status_layer.add_child(burning)
+	status_layer.add_child(electro)
 
 	root.initial_state = root.get_path_to(alive)
-	alive.initial_state = alive.get_path_to(assess)
-	engage.initial_state = engage.get_path_to(move)
+	alive.initial_state = alive.get_path_to(active)
+	sense_layer.initial_state = sense_layer.get_path_to(unaware)
+	tactic_layer.initial_state = tactic_layer.get_path_to(patrol)
+	status_layer.initial_state = status_layer.get_path_to(normal)
 
 	_add_ai_transition(alive, &"died", dead)
-	_add_ai_transition(assess, &"target_seen", engage)
-	_add_ai_transition(assess, &"target_lost", search)
-	_add_ai_transition(search, &"target_seen", engage)
-	_add_ai_transition(engage, &"target_lost", search)
 	_add_ai_transition(alive, &"disabled", disabled)
-	_add_ai_transition(disabled, &"recovered", assess)
-	_add_ai_transition(move, &"attack_ready", attack)
-	_add_ai_transition(attack, &"attack_done", recover)
-	_add_ai_transition(recover, &"recover_done", move)
+	_add_ai_transition(disabled, &"recovered", active)
+	_add_ai_transition(sense_layer, &"sense_unaware", unaware)
+	_add_ai_transition(sense_layer, &"sense_suspicious", suspicious)
+	_add_ai_transition(sense_layer, &"sense_tracking", tracking)
+	_add_ai_transition(sense_layer, &"sense_lost", lost)
+	_add_ai_transition(tactic_layer, &"tactic_patrol", patrol)
+	_add_ai_transition(tactic_layer, &"tactic_search", search)
+	_add_ai_transition(tactic_layer, &"tactic_approach", approach)
+	_add_ai_transition(tactic_layer, &"tactic_flank", flank)
+	_add_ai_transition(tactic_layer, &"tactic_suppress", suppress)
+	_add_ai_transition(tactic_layer, &"tactic_attack", attack)
+	_add_ai_transition(tactic_layer, &"tactic_pounce", pounce)
+	_add_ai_transition(tactic_layer, &"tactic_retreat", retreat)
+	_add_ai_transition(tactic_layer, &"tactic_regroup", regroup)
+	_add_ai_transition(tactic_layer, &"tactic_recover", recover)
+	_add_ai_transition(tactic_layer, &"tactic_unstuck", unstuck)
+	_add_ai_transition(status_layer, &"status_normal", normal)
+	_add_ai_transition(status_layer, &"status_burning", burning)
+	_add_ai_transition(status_layer, &"status_electro", electro)
 
 	add_child(ai_chart)
 
@@ -155,6 +219,13 @@ func _make_compound_state(state_name: String) -> CompoundState:
 
 func _make_atomic_state(state_name: String) -> AtomicState:
 	var state := AtomicState.new()
+	state.name = state_name
+	_register_ai_state(state)
+	return state
+
+
+func _make_parallel_state(state_name: String) -> ParallelState:
+	var state := ParallelState.new()
 	state.name = state_name
 	_register_ai_state(state)
 	return state
@@ -196,6 +267,46 @@ func _send_ai_event(event_name: StringName) -> void:
 	ai_chart.send_event(event_name)
 
 
+func _update_ai_layers(delta: float) -> void:
+	if ai_profile == null or blackboard == null or decision_brain == null:
+		return
+	blackboard.update(self, tank, ai_profile, delta)
+	_send_sense_event()
+	_send_status_event()
+	var tactic := decision_brain.update(ai_profile, squad_profile, blackboard, delta)
+	_send_ai_event(StringName("tactic_%s" % tactic))
+	if tactic != _last_tactic_name:
+		_last_tactic_name = tactic
+		_ai_state_name = tactic
+		emit_signal("ai_state_changed", tactic)
+
+
+func _send_sense_event() -> void:
+	var next_sense := "lost"
+	if blackboard.target_visible:
+		next_sense = "tracking"
+	elif blackboard.memory_timer > 0.0:
+		next_sense = "suspicious"
+	else:
+		next_sense = "lost"
+	if next_sense == _last_sense_name:
+		return
+	_last_sense_name = next_sense
+	_send_ai_event(StringName("sense_%s" % next_sense))
+
+
+func _send_status_event() -> void:
+	var next_status := "normal"
+	if stun_timer > 0.0:
+		next_status = "electro"
+	elif burn_timer > 0.0:
+		next_status = "burning"
+	if next_status == _last_status_name:
+		return
+	_last_status_name = next_status
+	_send_ai_event(StringName("status_%s" % next_status))
+
+
 func _face_tank() -> void:
 	if tank == null:
 		return
@@ -216,12 +327,13 @@ func _move_flat(direction: Vector3, move_speed: float) -> void:
 # ============================================================
 
 ## Projectile 命中敌人时调用
-func take_damage(amount: float, infusion: String = "none", _source: Node = null) -> void:
+func take_damage(amount: float, infusion: String = "none", source: Node = null) -> void:
 	if hp <= 0.0:
 		return
 	var hp_before := hp
 	var real_damage := minf(amount, hp)
 	hp = maxf(hp - real_damage, 0.0)
+	blackboard.register_damage(self, source)
 	if infusion == "electro":
 		stun_timer = maxf(stun_timer, 1.4)
 	elif infusion == "fire":

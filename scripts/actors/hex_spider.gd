@@ -83,59 +83,87 @@ func _enemy_process(delta: float) -> void:
 		return
 	var to_tank := tank.global_position - global_position
 	var distance := to_tank.length()
-	if _is_ai_state_active("Assess"):
-		_assess_target(delta, distance)
+	if _is_ai_state_active("Patrol"):
+		_lurk_or_patrol(delta, to_tank)
 		return
 	if _is_ai_state_active("Search"):
-		_search_target(delta, to_tank, distance)
+		_search_target(delta)
 		return
-	if _is_ai_state_active("Move"):
+	if _is_ai_state_active("Approach"):
 		_chase_target(delta, to_tank, distance)
+		return
+	if _is_ai_state_active("Flank"):
+		_flank_target(delta, to_tank)
+		return
+	if _is_ai_state_active("Pounce"):
+		_pounce_target(delta, to_tank, distance)
 		return
 	if _is_ai_state_active("Attack"):
 		_attack_attached(delta, to_tank)
+		return
+	if _is_ai_state_active("Retreat"):
+		_retreat_target(delta, to_tank)
+		return
+	if _is_ai_state_active("Regroup"):
+		_regroup_with_squad(delta)
+		return
+	if _is_ai_state_active("Unstuck"):
+		_unstuck_move(delta, to_tank)
 		return
 	if _is_ai_state_active("Recover"):
 		_recover_after_detach(delta, to_tank, distance)
 		return
 
 
-func _assess_target(delta: float, distance: float) -> void:
+func _lurk_or_patrol(delta: float, to_tank: Vector3) -> void:
 	attached = false
-	velocity = Vector3.ZERO
-	move_and_slide()
-	_animate_legs(delta, false, false)
-	if distance <= data.detection_range:
-		_send_ai_event(&"target_seen")
-	else:
-		_send_ai_event(&"target_lost")
+	var sweep := sin(Time.get_ticks_msec() * 0.0018 + float(get_instance_id() % 29)) * 0.55
+	var direction := -global_transform.basis.z.rotated(Vector3.UP, sweep)
+	if blackboard.memory_timer > 0.0:
+		direction = direction.lerp(to_tank, 0.35)
+	_move_flat(direction, _effective_move_speed() * data.search_speed_multiplier)
+	_animate_legs(delta, true, false)
 
 
-func _search_target(delta: float, to_tank: Vector3, distance: float) -> void:
+func _search_target(delta: float) -> void:
 	attached = false
-	if distance <= data.detection_range:
-		_send_ai_event(&"target_seen")
-		return
-	var sweep := sin(Time.get_ticks_msec() * 0.002 + float(get_instance_id() % 19)) * 0.85
-	var search_direction := -global_transform.basis.z.rotated(Vector3.UP, sweep)
-	if to_tank.length_squared() < data.detection_range * data.detection_range * 1.8:
-		search_direction = search_direction.lerp(to_tank, 0.3)
+	var to_memory := blackboard.last_seen_position - global_position
+	var search_direction := to_memory
+	if to_memory.length() < 2.4:
+		var sweep := sin(Time.get_ticks_msec() * 0.002 + float(get_instance_id() % 19)) * 0.85
+		search_direction = -global_transform.basis.z.rotated(Vector3.UP, sweep)
 	_move_flat(search_direction, _effective_move_speed() * data.search_speed_multiplier)
 	_animate_legs(delta, true, false)
 
 
 func _chase_target(delta: float, to_tank: Vector3, distance: float) -> void:
 	attached = false
-	if distance > data.detection_range * 1.3:
-		_send_ai_event(&"target_lost")
-		return
 	if distance <= _get_attach_distance():
-		_send_ai_event(&"attack_ready")
+		_send_ai_event(&"tactic_attack")
 		return
 	var wobble := sin(Time.get_ticks_msec() * 0.006 + float(get_instance_id() % 13)) * 0.35
 	var chase_direction := to_tank.rotated(Vector3.UP, wobble)
 	_face_tank()
 	_move_flat(chase_direction, _effective_move_speed())
+	_animate_legs(delta, true, false)
+
+
+func _flank_target(delta: float, to_tank: Vector3) -> void:
+	attached = false
+	var side := to_tank.cross(Vector3.UP).normalized()
+	var flank_target := tank.global_position + side * ai_profile.flank_offset
+	_face_tank()
+	_move_flat(flank_target - global_position, _effective_move_speed() * 1.05)
+	_animate_legs(delta, true, false)
+
+
+func _pounce_target(delta: float, to_tank: Vector3, distance: float) -> void:
+	attached = false
+	_face_tank()
+	if distance <= _get_attach_distance() * 1.25:
+		_send_ai_event(&"tactic_attack")
+		return
+	_move_flat(to_tank, _effective_move_speed() * 1.35)
 	_animate_legs(delta, true, false)
 
 
@@ -149,19 +177,37 @@ func _attack_attached(delta: float, to_tank: Vector3) -> void:
 	_animate_legs(delta, true, true)
 
 
+func _retreat_target(delta: float, to_tank: Vector3) -> void:
+	attached = false
+	var side := to_tank.cross(Vector3.UP) * 0.35
+	_move_flat(-to_tank + side, _effective_move_speed() * 0.85)
+	_animate_legs(delta, true, false)
+
+
+func _regroup_with_squad(delta: float) -> void:
+	attached = false
+	var to_center := blackboard.squad_center - global_position
+	_move_flat(to_center, _effective_move_speed() * 0.75)
+	_animate_legs(delta, true, false)
+
+
+func _unstuck_move(delta: float, to_tank: Vector3) -> void:
+	attached = false
+	var side := to_tank.cross(Vector3.UP).normalized()
+	_move_flat(-to_tank + side * 4.0, _effective_move_speed())
+	_animate_legs(delta, true, false)
+
+
 func _recover_after_detach(delta: float, to_tank: Vector3, distance: float) -> void:
 	attached = false
 	_recover_timer = maxf(_recover_timer - delta, 0.0)
-	if distance > data.detection_range * 1.4:
-		_send_ai_event(&"target_lost")
-		return
 	var away := -to_tank
 	var side := to_tank.cross(Vector3.UP) * 0.35
 	_face_tank()
 	_move_flat(away + side, _effective_move_speed() * 0.55)
 	_animate_legs(delta, true, false)
 	if _recover_timer <= 0.0:
-		_send_ai_event(&"recover_done")
+		_send_ai_event(&"tactic_approach")
 
 
 func _update_attached(delta: float) -> void:
@@ -176,7 +222,7 @@ func take_damage(amount: float, infusion: String = "none", source: Node = null) 
 	if hp > 0.0 and (amount >= 9.0 or infusion == "electro"):
 		attached = false
 		_recover_timer = data.recover_duration if data != null else 0.55
-		_send_ai_event(&"attack_done")
+		_send_ai_event(&"tactic_recover")
 
 
 func _get_attach_distance() -> float:
