@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://d2nvx4s3l18o2"]
+[gd_scene load_steps=25 format=3 uid="uid://d2nvx4s3l18o2"]
 
 [ext_resource type="Script" path="res://scripts/systems/level_root.gd" id="1_level_root"]
 [ext_resource type="Script" path="res://scripts/systems/enemy_spawn_point.gd" id="2_enemy_spawn"]
@@ -6,6 +6,10 @@
 [sub_resource type="StandardMaterial3D" id="Material_Ground"]
 albedo_color = Color(0.2, 0.2, 0.24, 1)
 roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Material_OuterGround"]
+albedo_color = Color(0.10, 0.10, 0.13, 1)
+roughness = 0.96
 
 [sub_resource type="StandardMaterial3D" id="Material_Wall"]
 albedo_color = Color(0.29, 0.27, 0.31, 1)
@@ -33,9 +37,8 @@ ground_bottom_color = Color(0.045, 0.055, 0.06, 1)
 sky_material = SubResource("ProceduralSkyMaterial_Level")
 
 [sub_resource type="Environment" id="Environment_Level"]
-background_mode = 2
-sky = SubResource("Sky_Level")
-background_color = Color(0.38, 0.35, 0.46, 1)
+background_mode = 1
+background_color = Color(0.03, 0.032, 0.04, 1)
 ambient_light_source = 1
 ambient_light_energy = 0.5
 fog_enabled = false
@@ -46,6 +49,9 @@ size = Vector3(92, 0.18, 92)
 
 [sub_resource type="BoxShape3D" id="Shape_Ground"]
 size = Vector3(92, 0.18, 92)
+
+[sub_resource type="BoxMesh" id="Mesh_OuterGround"]
+size = Vector3(180, 0.08, 180)
 
 [sub_resource type="BoxMesh" id="Mesh_NorthSouthWall"]
 size = Vector3(92, 1.8, 0.8)
@@ -98,6 +104,11 @@ light_energy = 2.25
 
 [node name="PlayerSpawn" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, 32)
+
+[node name="OuterBackdrop" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.16, 0)
+mesh = SubResource("Mesh_OuterGround")
+material_override = SubResource("Material_OuterGround")
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.09, 0)

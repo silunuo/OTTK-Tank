@@ -68,7 +68,7 @@ const TABLE_SPECS := {
 	"level_settings": {
 		"path": "res://data/csv/level_settings.csv",
 		"key": "level_id",
-		"required": ["level_id", "scene_path", "sky_color_r", "sky_color_g", "sky_color_b", "ambient_energy", "sun_energy", "fog_enabled", "fog_density", "camera_size"]
+		"required": ["level_id", "scene_path", "sky_color_r", "sky_color_g", "sky_color_b", "ambient_energy", "sun_energy", "fog_enabled", "fog_density", "camera_size", "camera_limit_x", "camera_limit_z"]
 	}
 }
 

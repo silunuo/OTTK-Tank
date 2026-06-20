@@ -49,6 +49,8 @@ var _systems_connected: bool = false
 var _failure_reason: String = ""
 var _victory_reason: String = ""
 var _level_ids: Array[String] = []
+var _camera_limit_x: float = 18.0
+var _camera_limit_z: float = 18.0
 
 # ============================================================
 # 生命周期
@@ -394,6 +396,8 @@ func _refresh_level_ids() -> void:
 func _apply_level_settings(level_record: Dictionary) -> void:
 	if camera != null:
 		camera.size = csv_registry.get_float(level_record, "camera_size", camera.size)
+	_camera_limit_x = csv_registry.get_float(level_record, "camera_limit_x", _camera_limit_x)
+	_camera_limit_z = csv_registry.get_float(level_record, "camera_limit_z", _camera_limit_z)
 	var environment_node: WorldEnvironment = current_level_root.call("get_world_environment") as WorldEnvironment
 	if environment_node != null:
 		var environment: Environment = environment_node.environment
@@ -405,8 +409,9 @@ func _apply_level_settings(level_record: Dictionary) -> void:
 			csv_registry.get_float(level_record, "sky_color_g", 0.4),
 			csv_registry.get_float(level_record, "sky_color_b", 0.5)
 		)
-		_apply_environment_sky(environment, sky_color)
-		environment.background_color = sky_color
+		environment.sky = null
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = sky_color.darkened(0.72)
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		environment.ambient_light_energy = csv_registry.get_float(level_record, "ambient_energy", 0.5)
 		environment.fog_enabled = csv_registry.get_bool(level_record, "fog_enabled", false)
@@ -414,18 +419,6 @@ func _apply_level_settings(level_record: Dictionary) -> void:
 	var sun: DirectionalLight3D = current_level_root.call("get_sun_light") as DirectionalLight3D
 	if sun != null:
 		sun.light_energy = csv_registry.get_float(level_record, "sun_energy", sun.light_energy)
-
-
-func _apply_environment_sky(environment: Environment, sky_color: Color) -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = sky_color.lightened(0.25)
-	sky_material.sky_horizon_color = sky_color.lightened(0.45)
-	sky_material.ground_horizon_color = sky_color.darkened(0.22)
-	sky_material.ground_bottom_color = Color(0.045, 0.055, 0.06)
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	environment.sky = sky
-	environment.background_mode = Environment.BG_SKY
 
 
 func _reset_player_state(spawn_marker: Marker3D) -> void:
@@ -541,6 +534,8 @@ func _update_camera() -> void:
 	if camera == null or tank == null:
 		return
 	var target := tank.global_position
+	target.x = clampf(target.x, -_camera_limit_x, _camera_limit_x)
+	target.z = clampf(target.z, -_camera_limit_z, _camera_limit_z)
 	camera.global_position = target + Vector3(-3.5, 38.0, 24.0)
 	camera.look_at(target + Vector3(1.5, 0.0, -1.0), Vector3.UP)
 
