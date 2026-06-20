@@ -92,3 +92,12 @@ extends Resource
 
 ## 冲撞启动时损失的稳定度
 @export var ram_stability_cost: float = 18.0
+
+## 冲撞命中后保留的当前速度比例
+@export var ram_hit_speed_multiplier: float = 0.42
+
+## 冲撞结束但没命中时保留的当前速度比例
+@export var ram_end_speed_multiplier: float = 0.58
+
+## 冲撞结束后的加速恢复时间
+@export var ram_recovery_duration: float = 0.6

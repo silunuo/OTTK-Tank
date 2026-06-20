@@ -33,7 +33,7 @@ const TABLE_SPECS := {
 	"tank_balance": {
 		"path": "res://data/csv/tank_balance.csv",
 		"key": "id",
-		"required": ["id", "max_speed", "acceleration", "reverse_speed", "brake_force", "turn_rate_deg", "drift_turn_rate_bonus", "drift_speed_threshold", "drift_turn_threshold", "drift_stability_loss", "stability_recover", "tank_hp_max", "energy_max", "energy_auto_regen", "engine_heat_gain", "engine_heat_cool", "cannon_heat_cool", "collision_damage_threshold", "collision_damage_multiplier", "collision_damage_cap", "collision_damage_cooldown", "ram_energy_cost", "ram_speed_multiplier", "ram_duration", "ram_cooldown", "ram_damage", "ram_self_damage_multiplier", "ram_stability_cost"]
+		"required": ["id", "max_speed", "acceleration", "reverse_speed", "brake_force", "turn_rate_deg", "drift_turn_rate_bonus", "drift_speed_threshold", "drift_turn_threshold", "drift_stability_loss", "stability_recover", "tank_hp_max", "energy_max", "energy_auto_regen", "engine_heat_gain", "engine_heat_cool", "cannon_heat_cool", "collision_damage_threshold", "collision_damage_multiplier", "collision_damage_cap", "collision_damage_cooldown", "ram_energy_cost", "ram_speed_multiplier", "ram_duration", "ram_cooldown", "ram_damage", "ram_self_damage_multiplier", "ram_stability_cost", "ram_hit_speed_multiplier", "ram_end_speed_multiplier", "ram_recovery_duration"]
 	},
 	"ammo": {
 		"path": "res://data/csv/ammo.csv",
@@ -254,6 +254,9 @@ func make_tank_balance(id: String = "default") -> TankBalanceData:
 	data.ram_damage = get_float(record, "ram_damage", data.ram_damage)
 	data.ram_self_damage_multiplier = get_float(record, "ram_self_damage_multiplier", data.ram_self_damage_multiplier)
 	data.ram_stability_cost = get_float(record, "ram_stability_cost", data.ram_stability_cost)
+	data.ram_hit_speed_multiplier = get_float(record, "ram_hit_speed_multiplier", data.ram_hit_speed_multiplier)
+	data.ram_end_speed_multiplier = get_float(record, "ram_end_speed_multiplier", data.ram_end_speed_multiplier)
+	data.ram_recovery_duration = get_float(record, "ram_recovery_duration", data.ram_recovery_duration)
 	return data
 
 

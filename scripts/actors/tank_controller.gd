@@ -100,7 +100,9 @@ var _recent_recoil_timer: float = 0.0
 var _slow_timer: float = 0.0
 var _ram_timer: float = 0.0
 var _ram_cooldown_timer: float = 0.0
+var _ram_recovery_timer: float = 0.0
 var _collision_damage_timer: float = 0.0
+var _ram_has_hit: bool = false
 var _ram_hit_targets: Dictionary = {}
 
 # ============================================================
@@ -190,6 +192,8 @@ func _apply_throttle(forward_input: float, delta: float) -> void:
 	var ram_multiplier := balance_data.ram_speed_multiplier if ram_active else 1.0
 	var power_multiplier := movement_power_multiplier * fault_speed_multiplier * ram_multiplier
 	var acceleration_multiplier := movement_power_multiplier * fault_acceleration_multiplier * (1.25 if ram_active else 1.0)
+	if _ram_recovery_timer > 0.0:
+		acceleration_multiplier *= 0.35
 	var max_forward := balance_data.max_speed * power_multiplier
 	var max_reverse := balance_data.reverse_speed * power_multiplier
 	if forward_input > 0.0:
@@ -261,6 +265,8 @@ func _try_start_ram() -> void:
 	ram_active = true
 	_ram_timer = balance_data.ram_duration
 	_ram_cooldown_timer = balance_data.ram_cooldown
+	_ram_recovery_timer = 0.0
+	_ram_has_hit = false
 	_ram_hit_targets.clear()
 	current_speed = maxf(current_speed, balance_data.max_speed * 0.58)
 	stability = clampf(stability - balance_data.ram_stability_cost, 0.0, 100.0)
@@ -293,7 +299,9 @@ func _apply_ram_hit(enemy: EnemyBase, power: float) -> void:
 	var self_damage := damage * balance_data.ram_self_damage_multiplier
 	if self_damage > 0.0:
 		apply_damage(self_damage, "冲撞反作用")
-	current_speed *= 0.72
+	_ram_has_hit = true
+	current_speed *= balance_data.ram_hit_speed_multiplier
+	_finish_ram(false)
 	emit_signal("ram_hit", enemy, damage)
 
 
@@ -351,11 +359,22 @@ func _update_timers(delta: float) -> void:
 	if _ram_cooldown_timer > 0.0:
 		_ram_cooldown_timer = maxf(_ram_cooldown_timer - delta, 0.0)
 
+	if _ram_recovery_timer > 0.0:
+		_ram_recovery_timer = maxf(_ram_recovery_timer - delta, 0.0)
+
 	if _ram_timer > 0.0:
 		_ram_timer = maxf(_ram_timer - delta, 0.0)
 		if _ram_timer <= 0.0:
-			ram_active = false
-			_ram_hit_targets.clear()
+			_finish_ram(true)
+
+
+func _finish_ram(apply_miss_slowdown: bool) -> void:
+	if apply_miss_slowdown and not _ram_has_hit:
+		current_speed *= balance_data.ram_end_speed_multiplier
+	ram_active = false
+	_ram_timer = 0.0
+	_ram_recovery_timer = balance_data.ram_recovery_duration
+	_ram_hit_targets.clear()
 
 
 # ============================================================
@@ -432,7 +451,9 @@ func reset_runtime_state(spawn_transform: Transform3D) -> void:
 	_slow_timer = 0.0
 	_ram_timer = 0.0
 	_ram_cooldown_timer = 0.0
+	_ram_recovery_timer = 0.0
 	_collision_damage_timer = 0.0
+	_ram_has_hit = false
 	_ram_hit_targets.clear()
 	emit_signal("hp_changed", hp, balance_data.tank_hp_max)
 	emit_signal("stats_changed")
@@ -450,5 +471,6 @@ func get_debug_state() -> Dictionary:
 		"energy": energy,
 		"impact": recent_impact_power,
 		"ram": ram_active,
-		"ram_cooldown": _ram_cooldown_timer
+		"ram_cooldown": _ram_cooldown_timer,
+		"ram_recovery": _ram_recovery_timer
 	}
