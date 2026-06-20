@@ -27,6 +27,11 @@ var enemy_container: Node3D
 var feedback_container: Node3D
 var ui_root: CanvasLayer
 var camera: Camera3D
+var camera_target: Node3D
+var phantom_camera: PhantomCamera3D
+var phantom_camera_host: PhantomCameraHost
+var phantom_noise_emitter: PhantomCameraNoiseEmitter3D
+var phantom_noise: PhantomCameraNoise3D
 var tank: TankController
 var turret: TurretController
 var ammo_system: AmmoSystem
@@ -274,6 +279,47 @@ func _create_camera_and_light() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 43.0
 	world_root.add_child(camera)
+
+	phantom_camera_host = PhantomCameraHost.new()
+	phantom_camera_host.name = "PhantomCameraHost"
+	phantom_camera_host.process_priority = 300
+	phantom_camera_host.process_physics_priority = 300
+	camera.add_child(phantom_camera_host)
+
+	camera_target = Node3D.new()
+	camera_target.name = "CameraTarget"
+	world_root.add_child(camera_target)
+
+	phantom_camera = PhantomCamera3D.new()
+	phantom_camera.name = "TankPhantomCamera3D"
+	phantom_camera.top_level = true
+	phantom_camera.priority = 10
+	phantom_camera.follow_mode = PhantomCamera3D.FollowMode.SIMPLE
+	phantom_camera.follow_target = camera_target
+	phantom_camera.follow_offset = Vector3(-3.5, 38.0, 24.0)
+	phantom_camera.follow_damping = true
+	phantom_camera.follow_damping_value = Vector3(0.12, 0.16, 0.12)
+	phantom_camera.noise_emitter_layer = 1
+	world_root.add_child(phantom_camera)
+	phantom_camera.global_position = camera_target.global_position + Vector3(-3.5, 38.0, 24.0)
+	phantom_camera.look_at(camera_target.global_position + Vector3(1.5, 0.0, -1.0), Vector3.UP)
+
+	phantom_noise = PhantomCameraNoise3D.new()
+	phantom_noise.amplitude = 18.0
+	phantom_noise.frequency = 14.0
+	phantom_noise.rotational_multiplier_x = 0.35
+	phantom_noise.rotational_multiplier_y = 0.25
+	phantom_noise.rotational_multiplier_z = 0.08
+	phantom_noise.positional_noise = false
+
+	phantom_noise_emitter = PhantomCameraNoiseEmitter3D.new()
+	phantom_noise_emitter.name = "PhantomCameraNoiseEmitter3D"
+	phantom_noise_emitter.noise = phantom_noise
+	phantom_noise_emitter.duration = 0.12
+	phantom_noise_emitter.growth_time = 0.02
+	phantom_noise_emitter.decay_time = 0.08
+	phantom_noise_emitter.noise_emitter_layer = 1
+	world_root.add_child(phantom_noise_emitter)
 
 
 func _create_tank_and_systems() -> void:
@@ -615,8 +661,21 @@ func _update_camera() -> void:
 	var target := tank.global_position
 	target.x = clampf(target.x, -_camera_limit_x, _camera_limit_x)
 	target.z = clampf(target.z, -_camera_limit_z, _camera_limit_z)
+	if camera_target != null:
+		camera_target.global_position = target
+	if phantom_camera != null:
+		return
 	camera.global_position = target + Vector3(-3.5, 38.0, 24.0)
 	camera.look_at(target + Vector3(1.5, 0.0, -1.0), Vector3.UP)
+
+
+func _emit_camera_shake(amplitude: float, duration: float = 0.12) -> void:
+	if phantom_noise == null or phantom_noise_emitter == null:
+		return
+	phantom_noise.amplitude = amplitude
+	phantom_noise_emitter.duration = duration
+	phantom_noise_emitter.decay_time = maxf(duration * 0.65, 0.04)
+	phantom_noise_emitter.emit()
 
 # ============================================================
 # 信号响应
@@ -634,9 +693,11 @@ func _on_tank_impact(power: float) -> void:
 	fault_system.register_collision(power)
 	if gunner_panel != null and gunner_panel.fire_control != null:
 		gunner_panel.fire_control.add_screen_jitter(0.35, power * 18.0)
+	_emit_camera_shake(clampf(power * 32.0, 6.0, 42.0), 0.10)
 
 
 func _on_tank_ram_started() -> void:
+	_emit_camera_shake(16.0, 0.10)
 	if audio_feedback != null:
 		audio_feedback.play_event("ram")
 	if gunner_panel != null:
@@ -644,6 +705,7 @@ func _on_tank_ram_started() -> void:
 
 
 func _on_tank_ram_hit(enemy: EnemyBase, damage: float) -> void:
+	_emit_camera_shake(36.0, 0.16)
 	if audio_feedback != null:
 		audio_feedback.play_event("hit")
 	if gunner_panel != null:
@@ -660,6 +722,7 @@ func _on_tank_ram_failed(reason: String) -> void:
 func _on_projectile_impacted(ammo_type: String, _infusion: String, _hit_position: Vector3, _blast_radius: float, hit_target: Object) -> void:
 	if gunner_panel == null:
 		return
+	_emit_camera_shake(18.0 if ammo_type != "he" else 30.0, 0.12 if ammo_type != "he" else 0.18)
 	var target_label := _get_hit_target_label(hit_target)
 	var ammo_label := _get_ammo_label(ammo_type)
 	var color := Color(1.0, 0.72, 0.16)
