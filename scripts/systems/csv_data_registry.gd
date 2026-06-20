@@ -22,6 +22,9 @@ const TABLE_ORDER := [
 	"tank_balance",
 	"ammo",
 	"enemy",
+	"enemy_ai",
+	"squad_ai",
+	"enemy_state_lamps",
 	"fault",
 	"function_buttons",
 	"audio_events",
@@ -44,6 +47,21 @@ const TABLE_SPECS := {
 		"path": "res://data/csv/enemy.csv",
 		"key": "id",
 		"required": ["id", "display_name", "hp", "move_speed", "attack_damage", "attack_interval", "detection_range", "fire_control_size_bias", "threat", "body_scale", "hit_flash_time", "death_debris_time", "ideal_distance", "projectile_speed", "attach_distance", "search_speed_multiplier", "recover_duration"]
+	},
+	"enemy_ai": {
+		"path": "res://data/csv/enemy_ai.csv",
+		"key": "enemy_id",
+		"required": ["enemy_id", "decision_min_interval", "decision_max_interval", "memory_duration", "sight_range", "sight_fov_deg", "hearing_range", "low_hp_ratio", "stuck_check_interval", "stuck_distance", "patrol_weight", "search_weight", "approach_weight", "flank_weight", "suppress_weight", "retreat_weight", "regroup_weight", "attack_weight", "pounce_weight", "detach_weight", "unstuck_weight", "flank_offset", "retreat_distance", "regroup_distance", "attack_warning_time"]
+	},
+	"squad_ai": {
+		"path": "res://data/csv/squad_ai.csv",
+		"key": "squad_id",
+		"required": ["squad_id", "display_name", "formation_radius", "cohesion_weight", "focus_fire_weight", "role_front_weight", "role_flank_weight", "role_harass_weight", "regroup_hp_ratio", "member_memory_share_radius"]
+	},
+	"enemy_state_lamps": {
+		"path": "res://data/csv/enemy_state_lamps.csv",
+		"key": "state_id",
+		"required": ["state_id", "display_name", "color_r", "color_g", "color_b", "emission", "blink_speed"]
 	},
 	"fault": {
 		"path": "res://data/csv/fault.csv",
@@ -303,6 +321,75 @@ func make_enemy_data(id: String) -> EnemyData:
 	data.attach_distance = get_float(record, "attach_distance", data.attach_distance)
 	data.search_speed_multiplier = get_float(record, "search_speed_multiplier", data.search_speed_multiplier)
 	data.recover_duration = get_float(record, "recover_duration", data.recover_duration)
+	return data
+
+
+## 从 CSV 生成敌人自律 AI 配置
+func make_enemy_ai_profile(enemy_id: String) -> EnemyAIProfile:
+	var record := get_row("enemy_ai", enemy_id)
+	var data := EnemyAIProfile.new()
+	data.enemy_id = get_string(record, "enemy_id", enemy_id)
+	data.decision_min_interval = get_float(record, "decision_min_interval", data.decision_min_interval)
+	data.decision_max_interval = get_float(record, "decision_max_interval", data.decision_max_interval)
+	data.memory_duration = get_float(record, "memory_duration", data.memory_duration)
+	data.sight_range = get_float(record, "sight_range", data.sight_range)
+	data.sight_fov_deg = get_float(record, "sight_fov_deg", data.sight_fov_deg)
+	data.hearing_range = get_float(record, "hearing_range", data.hearing_range)
+	data.low_hp_ratio = get_float(record, "low_hp_ratio", data.low_hp_ratio)
+	data.stuck_check_interval = get_float(record, "stuck_check_interval", data.stuck_check_interval)
+	data.stuck_distance = get_float(record, "stuck_distance", data.stuck_distance)
+	data.patrol_weight = get_float(record, "patrol_weight", data.patrol_weight)
+	data.search_weight = get_float(record, "search_weight", data.search_weight)
+	data.approach_weight = get_float(record, "approach_weight", data.approach_weight)
+	data.flank_weight = get_float(record, "flank_weight", data.flank_weight)
+	data.suppress_weight = get_float(record, "suppress_weight", data.suppress_weight)
+	data.retreat_weight = get_float(record, "retreat_weight", data.retreat_weight)
+	data.regroup_weight = get_float(record, "regroup_weight", data.regroup_weight)
+	data.attack_weight = get_float(record, "attack_weight", data.attack_weight)
+	data.pounce_weight = get_float(record, "pounce_weight", data.pounce_weight)
+	data.detach_weight = get_float(record, "detach_weight", data.detach_weight)
+	data.unstuck_weight = get_float(record, "unstuck_weight", data.unstuck_weight)
+	data.flank_offset = get_float(record, "flank_offset", data.flank_offset)
+	data.retreat_distance = get_float(record, "retreat_distance", data.retreat_distance)
+	data.regroup_distance = get_float(record, "regroup_distance", data.regroup_distance)
+	data.attack_warning_time = get_float(record, "attack_warning_time", data.attack_warning_time)
+	return data
+
+
+## 从 CSV 生成小队配置
+func make_squad_ai_profile(squad_id: String = "default") -> SquadAIProfile:
+	var record := get_row("squad_ai", squad_id)
+	if record.is_empty():
+		record = get_row("squad_ai", "default")
+	var data := SquadAIProfile.new()
+	data.squad_id = get_string(record, "squad_id", squad_id)
+	data.display_name = get_string(record, "display_name", data.display_name)
+	data.formation_radius = get_float(record, "formation_radius", data.formation_radius)
+	data.cohesion_weight = get_float(record, "cohesion_weight", data.cohesion_weight)
+	data.focus_fire_weight = get_float(record, "focus_fire_weight", data.focus_fire_weight)
+	data.role_front_weight = get_float(record, "role_front_weight", data.role_front_weight)
+	data.role_flank_weight = get_float(record, "role_flank_weight", data.role_flank_weight)
+	data.role_harass_weight = get_float(record, "role_harass_weight", data.role_harass_weight)
+	data.regroup_hp_ratio = get_float(record, "regroup_hp_ratio", data.regroup_hp_ratio)
+	data.member_memory_share_radius = get_float(record, "member_memory_share_radius", data.member_memory_share_radius)
+	return data
+
+
+## 从 CSV 生成状态灯配置
+func make_enemy_state_lamp(state_id: String) -> EnemyStateLampData:
+	var record := get_row("enemy_state_lamps", state_id)
+	if record.is_empty():
+		record = get_row("enemy_state_lamps", "idle")
+	var data := EnemyStateLampData.new()
+	data.state_id = get_string(record, "state_id", state_id)
+	data.display_name = get_string(record, "display_name", data.display_name)
+	data.color = Color(
+		get_float(record, "color_r", data.color.r),
+		get_float(record, "color_g", data.color.g),
+		get_float(record, "color_b", data.color.b)
+	)
+	data.emission = get_float(record, "emission", data.emission)
+	data.blink_speed = get_float(record, "blink_speed", data.blink_speed)
 	return data
 
 

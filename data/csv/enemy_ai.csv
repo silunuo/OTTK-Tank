@@ -1,0 +1,3 @@
+enemy_id,decision_min_interval,decision_max_interval,memory_duration,sight_range,sight_fov_deg,hearing_range,low_hp_ratio,stuck_check_interval,stuck_distance,patrol_weight,search_weight,approach_weight,flank_weight,suppress_weight,retreat_weight,regroup_weight,attack_weight,pounce_weight,detach_weight,unstuck_weight,flank_offset,retreat_distance,regroup_distance,attack_warning_time
+patrol_drone,0.3,0.48,4.5,42,120,18,0.35,0.75,0.55,0.6,1.0,1.0,0.95,1.15,0.7,0.85,1.1,0.0,0.0,1.2,9,22,14,0.45
+hex_spider,0.24,0.4,3.2,36,150,22,0.28,0.55,0.45,0.4,0.9,1.25,1.2,0.0,0.45,0.6,0.9,1.45,0.85,1.25,7,16,10,0.25
