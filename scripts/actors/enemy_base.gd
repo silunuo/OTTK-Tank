@@ -110,6 +110,12 @@ func setup(enemy_data: EnemyData, ai_profile_data: EnemyAIProfile, squad_profile
 	decision_brain.setup(hash("%s:%d" % [data.id, get_instance_id()]))
 
 
+## GameDirector 在生成敌人后写入小队身份，AI 黑板用它做编队和记忆共享
+func set_squad_identity(squad_id: String, squad_role: String) -> void:
+	blackboard.squad_id = squad_id
+	blackboard.squad_role = squad_role
+
+
 func _build_runtime_nodes() -> void:
 	if not has_node("Visual"):
 		ProceduralVisuals.add_box(self, "Visual", Vector3(1.2, 0.7, 1.2), Vector3(0.0, 0.45, 0.0), Color(0.65, 0.14, 0.12))

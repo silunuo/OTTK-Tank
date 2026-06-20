@@ -51,6 +51,7 @@ var _victory_reason: String = ""
 var _level_ids: Array[String] = []
 var _camera_limit_x: float = 18.0
 var _camera_limit_z: float = 18.0
+var _squad_refresh_timer: float = 0.0
 
 # ============================================================
 # 生命周期
@@ -60,8 +61,9 @@ func _ready() -> void:
 	_connect_state_chart()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_camera()
+	_update_enemy_squads(delta)
 	_read_global_debug_inputs()
 	if _is_state_active("Running"):
 		_check_boundary_failure()
@@ -432,14 +434,19 @@ func _reset_player_state(spawn_marker: Marker3D) -> void:
 
 
 func _spawn_level_enemies_from_scene() -> void:
+	var spawn_index := 0
 	for spawn_data in current_level_root.call("get_enemy_spawns"):
 		var enemy_id := str(spawn_data.get("enemy_id", ""))
+		var squad_id := str(spawn_data.get("squad_id", "default"))
+		var squad_role := str(spawn_data.get("squad_role", "auto"))
 		var position: Vector3 = spawn_data.get("position", Vector3.ZERO)
 		var rotation_y := float(spawn_data.get("rotation_y", 0.0))
-		_spawn_enemy(enemy_id, position, rotation_y)
+		_spawn_enemy(enemy_id, squad_id, squad_role, spawn_index, position, rotation_y)
+		spawn_index += 1
+	_update_enemy_squads(0.0, true)
 
 
-func _spawn_enemy(enemy_id: String, position: Vector3, rotation_y: float) -> void:
+func _spawn_enemy(enemy_id: String, squad_id: String, squad_role: String, spawn_index: int, position: Vector3, rotation_y: float) -> void:
 	var enemy: EnemyBase
 	match enemy_id:
 		"hex_spider":
@@ -448,12 +455,81 @@ func _spawn_enemy(enemy_id: String, position: Vector3, rotation_y: float) -> voi
 		_:
 			enemy = PatrolDrone.new()
 			enemy.name = "PatrolDrone"
-	enemy.setup(csv_registry.make_enemy_data(enemy_id), csv_registry.make_enemy_ai_profile(enemy_id), csv_registry.make_squad_ai_profile("default"), tank, projectile_container)
+	var squad_profile := csv_registry.make_squad_ai_profile(squad_id)
+	enemy.setup(csv_registry.make_enemy_data(enemy_id), csv_registry.make_enemy_ai_profile(enemy_id), squad_profile, tank, projectile_container)
+	enemy.set_squad_identity(squad_profile.squad_id, _resolve_squad_role(squad_role, squad_profile, spawn_index))
 	enemy_container.add_child(enemy)
 	enemy.global_position = position
 	enemy.rotation.y = rotation_y
 	enemy.died.connect(_on_enemy_died)
 	enemy.damage_taken.connect(_on_enemy_damage_taken)
+
+
+func _resolve_squad_role(role_name: String, squad_profile: SquadAIProfile, spawn_index: int) -> String:
+	if role_name in ["front", "flank", "harass"]:
+		return role_name
+	var weights := {
+		"front": squad_profile.role_front_weight,
+		"flank": squad_profile.role_flank_weight,
+		"harass": squad_profile.role_harass_weight
+	}
+	var total := 0.0
+	for key in weights.keys():
+		total += maxf(float(weights[key]), 0.0)
+	if total <= 0.0:
+		return ["front", "flank", "harass"][spawn_index % 3]
+	var seed_value := absf(float(hash("%s:%d:%d" % [squad_profile.squad_id, spawn_index, Time.get_ticks_msec()])))
+	var roll := fmod(seed_value, 10000.0) / 10000.0 * total
+	for key in weights.keys():
+		roll -= maxf(float(weights[key]), 0.0)
+		if roll <= 0.0:
+			return str(key)
+	return "front"
+
+
+func _update_enemy_squads(delta: float, force_update: bool = false) -> void:
+	if enemy_container == null:
+		return
+	_squad_refresh_timer -= delta
+	if _squad_refresh_timer > 0.0 and not force_update:
+		return
+	_squad_refresh_timer = 0.45
+
+	var groups := {}
+	for child in enemy_container.get_children():
+		var enemy := child as EnemyBase
+		if enemy == null or enemy.blackboard == null or enemy.hp <= 0.0:
+			continue
+		var squad_id := enemy.blackboard.squad_id
+		if not groups.has(squad_id):
+			groups[squad_id] = []
+		(groups[squad_id] as Array).append(enemy)
+
+	for squad_id in groups.keys():
+		var members := groups[squad_id] as Array
+		if members.is_empty():
+			continue
+		var center := Vector3.ZERO
+		var memory_position := Vector3.ZERO
+		var memory_found := false
+		var memory_timer := 0.0
+		for member in members:
+			var enemy := member as EnemyBase
+			center += enemy.global_position
+			if enemy.blackboard.target_visible or enemy.blackboard.memory_timer > memory_timer:
+				memory_position = enemy.blackboard.last_seen_position
+				memory_timer = enemy.blackboard.memory_timer
+				memory_found = memory_timer > 0.0
+		center /= float(members.size())
+		for member in members:
+			var enemy := member as EnemyBase
+			enemy.blackboard.squad_center = center
+			enemy.blackboard.squad_member_count = members.size()
+			if memory_found and enemy.squad_profile != null:
+				var share_radius := enemy.squad_profile.member_memory_share_radius
+				if enemy.global_position.distance_to(memory_position) <= share_radius:
+					enemy.blackboard.memory_timer = maxf(enemy.blackboard.memory_timer, memory_timer * 0.75)
+					enemy.blackboard.last_seen_position = memory_position
 
 
 func _create_objective() -> void:

@@ -222,18 +222,26 @@ omni_range = 9.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -15)
 script = ExtResource("2_enemy_spawn")
 enemy_id = "patrol_drone"
+squad_id = "drone_pack"
+squad_role = "front"
 
 [node name="DroneSpawnB" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, -19)
 script = ExtResource("2_enemy_spawn")
 enemy_id = "patrol_drone"
+squad_id = "drone_pack"
+squad_role = "flank"
 
 [node name="SpiderSpawnA" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, 13)
 script = ExtResource("2_enemy_spawn")
 enemy_id = "hex_spider"
+squad_id = "spider_swarm"
+squad_role = "harass"
 
 [node name="SpiderSpawnB" type="Marker3D" parent="EnemySpawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 9)
 script = ExtResource("2_enemy_spawn")
 enemy_id = "hex_spider"
+squad_id = "spider_swarm"
+squad_role = "flank"

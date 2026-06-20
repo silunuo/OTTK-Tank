@@ -29,6 +29,8 @@ func get_enemy_spawns() -> Array[Dictionary]:
 			var spawn := child as Marker3D
 			result.append({
 				"enemy_id": str(spawn.get("enemy_id")),
+				"squad_id": str(spawn.get("squad_id")) if spawn.get("squad_id") != null else "default",
+				"squad_role": str(spawn.get("squad_role")) if spawn.get("squad_role") != null else "auto",
 				"position": spawn.global_position,
 				"rotation_y": spawn.global_rotation.y
 			})
