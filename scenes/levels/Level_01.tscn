@@ -23,13 +23,23 @@ transparency = 1
 albedo_color = Color(0.12, 0.15, 0.13, 1)
 roughness = 0.95
 
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_Level"]
+sky_top_color = Color(0.49, 0.57, 0.64, 1)
+sky_horizon_color = Color(0.62, 0.69, 0.75, 1)
+ground_horizon_color = Color(0.25, 0.33, 0.41, 1)
+ground_bottom_color = Color(0.045, 0.055, 0.06, 1)
+
+[sub_resource type="Sky" id="Sky_Level"]
+sky_material = SubResource("ProceduralSkyMaterial_Level")
+
 [sub_resource type="Environment" id="Environment_Level"]
-background_mode = 1
+background_mode = 2
+sky = SubResource("Sky_Level")
 background_color = Color(0.32, 0.42, 0.52, 1)
 ambient_light_source = 1
 ambient_light_energy = 0.55
-fog_enabled = true
-fog_density = 0.015
+fog_enabled = false
+fog_density = 0.0
 
 [sub_resource type="BoxMesh" id="Mesh_Ground"]
 size = Vector3(86, 0.18, 86)

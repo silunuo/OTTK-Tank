@@ -1,3 +1,3 @@
 level_id,scene_path,sky_color_r,sky_color_g,sky_color_b,ambient_energy,sun_energy,fog_enabled,fog_density,camera_size
-level_01,res://scenes/levels/Level_01.tscn,0.32,0.42,0.52,0.55,2.1,true,0.015,47
-level_02,res://scenes/levels/Level_02.tscn,0.38,0.35,0.46,0.5,2.25,true,0.02,50
+level_01,res://scenes/levels/Level_01.tscn,0.32,0.42,0.52,0.55,2.1,false,0.0,47
+level_02,res://scenes/levels/Level_02.tscn,0.38,0.35,0.46,0.5,2.25,false,0.0,50
