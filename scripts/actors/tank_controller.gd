@@ -29,6 +29,15 @@ signal impact_event(power: float)
 ## 坦克受到伤害时发出，故障系统用它计算故障概率
 signal damage_taken(amount: float, source_tag: String)
 
+## 车手启动冲撞时发出，UI 和音频系统用它给反馈
+signal ram_started()
+
+## 冲撞命中敌人时发出，GameDirector 用它显示命中提示
+signal ram_hit(enemy: EnemyBase, damage: float)
+
+## 冲撞没有成功启动时发出，UI 用它提示原因
+signal ram_failed(reason: String)
+
 # ============================================================
 # 配置参数
 # ============================================================
@@ -48,6 +57,9 @@ var turn_input: float = 0.0
 
 ## 高速急转并按住漂移键时为 true
 var drift_active: bool = false
+
+## 冲撞期间为 true，车体会强制前冲并对敌人结算伤害
+var ram_active: bool = false
 
 ## 炮塔和装填共用的稳定度，范围 0 到 100
 var stability: float = 100.0
@@ -86,6 +98,10 @@ var _recoil_velocity: Vector3 = Vector3.ZERO
 var _recent_impact_timer: float = 0.0
 var _recent_recoil_timer: float = 0.0
 var _slow_timer: float = 0.0
+var _ram_timer: float = 0.0
+var _ram_cooldown_timer: float = 0.0
+var _collision_damage_timer: float = 0.0
+var _ram_hit_targets: Dictionary = {}
 
 # ============================================================
 # 生命周期
@@ -153,6 +169,10 @@ func _build_runtime_nodes() -> void:
 func _read_driver_input() -> void:
 	var forward_input := Input.get_action_strength("driver_move_forward") - Input.get_action_strength("driver_move_backward")
 	turn_input = Input.get_action_strength("driver_turn_right") - Input.get_action_strength("driver_turn_left")
+	if Input.is_action_just_pressed("driver_ram"):
+		_try_start_ram()
+	if ram_active:
+		forward_input = maxf(forward_input, 1.0)
 
 	var speed_norm := absf(current_speed) / balance_data.max_speed
 	var turn_abs := absf(turn_input)
@@ -167,8 +187,9 @@ func _read_driver_input() -> void:
 
 
 func _apply_throttle(forward_input: float, delta: float) -> void:
-	var power_multiplier := movement_power_multiplier * fault_speed_multiplier
-	var acceleration_multiplier := movement_power_multiplier * fault_acceleration_multiplier
+	var ram_multiplier := balance_data.ram_speed_multiplier if ram_active else 1.0
+	var power_multiplier := movement_power_multiplier * fault_speed_multiplier * ram_multiplier
+	var acceleration_multiplier := movement_power_multiplier * fault_acceleration_multiplier * (1.25 if ram_active else 1.0)
 	var max_forward := balance_data.max_speed * power_multiplier
 	var max_reverse := balance_data.reverse_speed * power_multiplier
 	if forward_input > 0.0:
@@ -212,13 +233,77 @@ func _handle_slide_collisions() -> void:
 		var collision := get_slide_collision(index)
 		if collision == null:
 			continue
-		var power := clampf(velocity.length() / maxf(balance_data.max_speed, 0.01), 0.0, 1.0)
+		var raw_speed := maxf(absf(current_speed), velocity.length())
+		var power := clampf(raw_speed / maxf(balance_data.max_speed, 0.01), 0.0, 1.2)
 		if power < 0.18:
 			continue
 		recent_impact_power = maxf(recent_impact_power, power)
 		_recent_impact_timer = 0.35
-		apply_damage(roundf(power * 6.0), "高速碰撞")
+		if ram_active:
+			var enemy := _resolve_enemy_from_collider(collision.get_collider())
+			if enemy != null:
+				_apply_ram_hit(enemy, power)
+				emit_signal("impact_event", power)
+				continue
+		_apply_collision_damage(power)
 		emit_signal("impact_event", power)
+
+
+func _try_start_ram() -> void:
+	if ram_active:
+		return
+	if _ram_cooldown_timer > 0.0:
+		emit_signal("ram_failed", "冲撞冷却中")
+		return
+	if not spend_energy(balance_data.ram_energy_cost):
+		emit_signal("ram_failed", "能量不足")
+		return
+	ram_active = true
+	_ram_timer = balance_data.ram_duration
+	_ram_cooldown_timer = balance_data.ram_cooldown
+	_ram_hit_targets.clear()
+	current_speed = maxf(current_speed, balance_data.max_speed * 0.58)
+	stability = clampf(stability - balance_data.ram_stability_cost, 0.0, 100.0)
+	emit_signal("ram_started")
+	emit_signal("stats_changed")
+
+
+func _apply_collision_damage(power: float) -> void:
+	if _collision_damage_timer > 0.0:
+		return
+	if power < balance_data.collision_damage_threshold:
+		return
+	var ratio := clampf((power - balance_data.collision_damage_threshold) / maxf(1.0 - balance_data.collision_damage_threshold, 0.01), 0.0, 1.0)
+	var damage := minf(ratio * balance_data.collision_damage_multiplier, balance_data.collision_damage_cap)
+	if damage <= 0.0:
+		return
+	_collision_damage_timer = balance_data.collision_damage_cooldown
+	apply_damage(damage, "高速碰撞")
+
+
+func _apply_ram_hit(enemy: EnemyBase, power: float) -> void:
+	if enemy == null or enemy.hp <= 0.0:
+		return
+	var key := enemy.get_instance_id()
+	if _ram_hit_targets.has(key):
+		return
+	_ram_hit_targets[key] = true
+	var damage := balance_data.ram_damage * clampf(power, 0.65, 1.25)
+	enemy.take_damage(damage, "ram", self)
+	var self_damage := damage * balance_data.ram_self_damage_multiplier
+	if self_damage > 0.0:
+		apply_damage(self_damage, "冲撞反作用")
+	current_speed *= 0.72
+	emit_signal("ram_hit", enemy, damage)
+
+
+func _resolve_enemy_from_collider(collider: Object) -> EnemyBase:
+	var node := collider as Node
+	while node != null:
+		if node is EnemyBase:
+			return node as EnemyBase
+		node = node.get_parent()
+	return null
 
 
 # ============================================================
@@ -259,6 +344,18 @@ func _update_timers(delta: float) -> void:
 		_slow_timer -= delta
 		if _slow_timer <= 0.0:
 			movement_power_multiplier = 1.0
+
+	if _collision_damage_timer > 0.0:
+		_collision_damage_timer = maxf(_collision_damage_timer - delta, 0.0)
+
+	if _ram_cooldown_timer > 0.0:
+		_ram_cooldown_timer = maxf(_ram_cooldown_timer - delta, 0.0)
+
+	if _ram_timer > 0.0:
+		_ram_timer = maxf(_ram_timer - delta, 0.0)
+		if _ram_timer <= 0.0:
+			ram_active = false
+			_ram_hit_targets.clear()
 
 
 # ============================================================
@@ -317,6 +414,7 @@ func reset_runtime_state(spawn_transform: Transform3D) -> void:
 	current_speed = 0.0
 	turn_input = 0.0
 	drift_active = false
+	ram_active = false
 	stability = 100.0
 	engine_heat = 0.0
 	cannon_heat = 0.0
@@ -332,6 +430,10 @@ func reset_runtime_state(spawn_transform: Transform3D) -> void:
 	_recent_impact_timer = 0.0
 	_recent_recoil_timer = 0.0
 	_slow_timer = 0.0
+	_ram_timer = 0.0
+	_ram_cooldown_timer = 0.0
+	_collision_damage_timer = 0.0
+	_ram_hit_targets.clear()
 	emit_signal("hp_changed", hp, balance_data.tank_hp_max)
 	emit_signal("stats_changed")
 
@@ -346,5 +448,7 @@ func get_debug_state() -> Dictionary:
 		"cannon_heat": cannon_heat,
 		"hp": hp,
 		"energy": energy,
-		"impact": recent_impact_power
+		"impact": recent_impact_power,
+		"ram": ram_active,
+		"ram_cooldown": _ram_cooldown_timer
 	}

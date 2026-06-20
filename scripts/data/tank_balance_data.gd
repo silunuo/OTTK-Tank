@@ -59,3 +59,36 @@ extends Resource
 
 ## 炮管自然冷却速度
 @export var cannon_heat_cool: float = 8.0
+
+## 撞墙扣血的速度阈值，低于该比例只抖动不伤血
+@export var collision_damage_threshold: float = 0.48
+
+## 撞墙扣血倍率
+@export var collision_damage_multiplier: float = 2.2
+
+## 单次撞墙扣血上限
+@export var collision_damage_cap: float = 2.5
+
+## 撞墙扣血间隔，避免贴墙连续扣血
+@export var collision_damage_cooldown: float = 0.45
+
+## 冲撞消耗能量
+@export var ram_energy_cost: float = 22.0
+
+## 冲撞期间最高速度倍率
+@export var ram_speed_multiplier: float = 1.75
+
+## 冲撞持续时间
+@export var ram_duration: float = 0.55
+
+## 冲撞冷却时间
+@export var ram_cooldown: float = 3.0
+
+## 冲撞命中敌人基础伤害
+@export var ram_damage: float = 42.0
+
+## 冲撞命中时自身反作用伤害倍率
+@export var ram_self_damage_multiplier: float = 0.2
+
+## 冲撞启动时损失的稳定度
+@export var ram_stability_cost: float = 18.0

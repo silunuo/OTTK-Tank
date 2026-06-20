@@ -33,7 +33,7 @@ const TABLE_SPECS := {
 	"tank_balance": {
 		"path": "res://data/csv/tank_balance.csv",
 		"key": "id",
-		"required": ["id", "max_speed", "acceleration", "reverse_speed", "brake_force", "turn_rate_deg", "drift_turn_rate_bonus", "drift_speed_threshold", "drift_turn_threshold", "drift_stability_loss", "stability_recover", "tank_hp_max", "energy_max", "energy_auto_regen", "engine_heat_gain", "engine_heat_cool", "cannon_heat_cool"]
+		"required": ["id", "max_speed", "acceleration", "reverse_speed", "brake_force", "turn_rate_deg", "drift_turn_rate_bonus", "drift_speed_threshold", "drift_turn_threshold", "drift_stability_loss", "stability_recover", "tank_hp_max", "energy_max", "energy_auto_regen", "engine_heat_gain", "engine_heat_cool", "cannon_heat_cool", "collision_damage_threshold", "collision_damage_multiplier", "collision_damage_cap", "collision_damage_cooldown", "ram_energy_cost", "ram_speed_multiplier", "ram_duration", "ram_cooldown", "ram_damage", "ram_self_damage_multiplier", "ram_stability_cost"]
 	},
 	"ammo": {
 		"path": "res://data/csv/ammo.csv",
@@ -243,6 +243,17 @@ func make_tank_balance(id: String = "default") -> TankBalanceData:
 	data.engine_heat_gain = get_float(record, "engine_heat_gain", data.engine_heat_gain)
 	data.engine_heat_cool = get_float(record, "engine_heat_cool", data.engine_heat_cool)
 	data.cannon_heat_cool = get_float(record, "cannon_heat_cool", data.cannon_heat_cool)
+	data.collision_damage_threshold = get_float(record, "collision_damage_threshold", data.collision_damage_threshold)
+	data.collision_damage_multiplier = get_float(record, "collision_damage_multiplier", data.collision_damage_multiplier)
+	data.collision_damage_cap = get_float(record, "collision_damage_cap", data.collision_damage_cap)
+	data.collision_damage_cooldown = get_float(record, "collision_damage_cooldown", data.collision_damage_cooldown)
+	data.ram_energy_cost = get_float(record, "ram_energy_cost", data.ram_energy_cost)
+	data.ram_speed_multiplier = get_float(record, "ram_speed_multiplier", data.ram_speed_multiplier)
+	data.ram_duration = get_float(record, "ram_duration", data.ram_duration)
+	data.ram_cooldown = get_float(record, "ram_cooldown", data.ram_cooldown)
+	data.ram_damage = get_float(record, "ram_damage", data.ram_damage)
+	data.ram_self_damage_multiplier = get_float(record, "ram_self_damage_multiplier", data.ram_self_damage_multiplier)
+	data.ram_stability_cost = get_float(record, "ram_stability_cost", data.ram_stability_cost)
 	return data
 
 

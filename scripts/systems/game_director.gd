@@ -193,6 +193,7 @@ func _ensure_input_map() -> void:
 	_bind_key("driver_turn_right", KEY_D)
 	_bind_key("driver_drift_modifier", KEY_SHIFT)
 	_bind_key("driver_brake", KEY_SPACE)
+	_bind_key("driver_ram", KEY_F)
 	_bind_key("driver_infusion_electro", KEY_Q)
 	_bind_key("driver_infusion_fire", KEY_E)
 
@@ -328,6 +329,9 @@ func _connect_systems() -> void:
 	tank.destroyed.connect(_on_tank_destroyed)
 	tank.damage_taken.connect(_on_tank_damage_taken)
 	tank.impact_event.connect(_on_tank_impact)
+	tank.ram_started.connect(_on_tank_ram_started)
+	tank.ram_hit.connect(_on_tank_ram_hit)
+	tank.ram_failed.connect(_on_tank_ram_failed)
 	turret.projectile_impacted.connect(_on_projectile_impacted)
 	ammo_system.dry_fire.connect(func() -> void: audio_feedback.play_event("dry_fire"))
 	ammo_system.fired.connect(func(_slot: AmmoSlot) -> void: audio_feedback.play_event("fire"))
@@ -543,6 +547,27 @@ func _on_tank_impact(power: float) -> void:
 	fault_system.register_collision(power)
 	if gunner_panel != null and gunner_panel.fire_control != null:
 		gunner_panel.fire_control.add_screen_jitter(0.35, power * 18.0)
+
+
+func _on_tank_ram_started() -> void:
+	if audio_feedback != null:
+		audio_feedback.play_event("ram")
+	if gunner_panel != null:
+		gunner_panel.show_event("冲撞启动", Color(1.0, 0.62, 0.12), 0.85)
+
+
+func _on_tank_ram_hit(enemy: EnemyBase, damage: float) -> void:
+	if audio_feedback != null:
+		audio_feedback.play_event("hit")
+	if gunner_panel != null:
+		gunner_panel.show_event("冲撞命中: %s -%d" % [_get_hit_target_label(enemy), roundi(damage)], Color(1.0, 0.36, 0.08), 1.0)
+
+
+func _on_tank_ram_failed(reason: String) -> void:
+	if audio_feedback != null:
+		audio_feedback.play_event("dry_fire")
+	if gunner_panel != null:
+		gunner_panel.show_event(reason, Color(1.0, 0.52, 0.08), 0.8)
 
 
 func _on_projectile_impacted(ammo_type: String, _infusion: String, _hit_position: Vector3, _blast_radius: float, hit_target: Object) -> void:
