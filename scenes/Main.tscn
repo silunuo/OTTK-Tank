@@ -1,10 +1,10 @@
 [gd_scene load_steps=6 format=3 uid="uid://bix5c8wqtsjdr"]
 
 [ext_resource type="Script" uid="uid://1lfqw1tih02" path="res://scripts/systems/game_director.gd" id="1_game_director"]
-[ext_resource type="Script" path="res://addons/godot_state_charts/state_chart.gd" id="2_state_chart"]
-[ext_resource type="Script" path="res://addons/godot_state_charts/compound_state.gd" id="3_compound_state"]
-[ext_resource type="Script" path="res://addons/godot_state_charts/atomic_state.gd" id="4_atomic_state"]
-[ext_resource type="Script" path="res://addons/godot_state_charts/transition.gd" id="5_transition"]
+[ext_resource type="Script" uid="uid://couw105c3bde4" path="res://addons/godot_state_charts/state_chart.gd" id="2_state_chart"]
+[ext_resource type="Script" uid="uid://jk2jm1g6q853" path="res://addons/godot_state_charts/compound_state.gd" id="3_compound_state"]
+[ext_resource type="Script" uid="uid://cytafq8i1y8qm" path="res://addons/godot_state_charts/atomic_state.gd" id="4_atomic_state"]
+[ext_resource type="Script" uid="uid://cf1nsco3w0mf6" path="res://addons/godot_state_charts/transition.gd" id="5_transition"]
 
 [node name="GameRoot" type="Node"]
 script = ExtResource("1_game_director")
@@ -23,6 +23,7 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingCsv")
 event = &"boot_done"
+delay_in_seconds = "0.0"
 
 [node name="LoadingCsv" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -31,11 +32,13 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"csv_loaded"
+delay_in_seconds = "0.0"
 
 [node name="ToFailed" type="Node" parent="GameStateChart/Root/LoadingCsv"]
 script = ExtResource("5_transition")
 to = NodePath("../../Failed")
 event = &"csv_load_failed"
+delay_in_seconds = "0.0"
 
 [node name="LoadingLevel" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -44,11 +47,13 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../Running")
 event = &"level_loaded"
+delay_in_seconds = "0.0"
 
 [node name="ToFailed" type="Node" parent="GameStateChart/Root/LoadingLevel"]
 script = ExtResource("5_transition")
 to = NodePath("../../Failed")
 event = &"level_load_failed"
+delay_in_seconds = "0.0"
 
 [node name="Running" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -57,26 +62,31 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"restart"
+delay_in_seconds = "0.0"
 
 [node name="ToLoadingLevelNext" type="Node" parent="GameStateChart/Root/Running"]
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"next_level"
+delay_in_seconds = "0.0"
 
 [node name="ToSelfDestructLock" type="Node" parent="GameStateChart/Root/Running"]
 script = ExtResource("5_transition")
 to = NodePath("../../SelfDestructLock")
 event = &"self_destruct_pressed"
+delay_in_seconds = "0.0"
 
 [node name="ToFailed" type="Node" parent="GameStateChart/Root/Running"]
 script = ExtResource("5_transition")
 to = NodePath("../../Failed")
 event = &"tank_destroyed"
+delay_in_seconds = "0.0"
 
 [node name="ToVictory" type="Node" parent="GameStateChart/Root/Running"]
 script = ExtResource("5_transition")
 to = NodePath("../../Victory")
 event = &"objective_completed"
+delay_in_seconds = "0.0"
 
 [node name="SelfDestructLock" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -85,11 +95,13 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../Failed")
 event = &"self_destruct_finished"
+delay_in_seconds = "0.0"
 
 [node name="ToLoadingLevelRestart" type="Node" parent="GameStateChart/Root/SelfDestructLock"]
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"restart"
+delay_in_seconds = "0.0"
 
 [node name="Failed" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -98,6 +110,7 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"restart"
+delay_in_seconds = "0.0"
 
 [node name="Victory" type="Node" parent="GameStateChart/Root"]
 script = ExtResource("4_atomic_state")
@@ -106,8 +119,10 @@ script = ExtResource("4_atomic_state")
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"restart"
+delay_in_seconds = "0.0"
 
 [node name="ToLoadingLevelNext" type="Node" parent="GameStateChart/Root/Victory"]
 script = ExtResource("5_transition")
 to = NodePath("../../LoadingLevel")
 event = &"next_level"
+delay_in_seconds = "0.0"
