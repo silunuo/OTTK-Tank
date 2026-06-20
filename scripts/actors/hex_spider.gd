@@ -72,6 +72,7 @@ func _build_runtime_nodes() -> void:
 			_leg_base_angles.append(-angle)
 	if not has_node("CollisionShape3D"):
 		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(1.25, 0.65, 1.25), Vector3(0.0, 0.35, 0.0))
+	_build_state_lamp()
 
 
 # ============================================================
@@ -170,6 +171,7 @@ func _pounce_target(delta: float, to_tank: Vector3, distance: float) -> void:
 func _attack_attached(delta: float, to_tank: Vector3) -> void:
 	if not attached:
 		attached = true
+		blackboard.lamp_state = "attached"
 		_attach_side = Vector3(to_tank.x, 0.0, to_tank.z).normalized()
 		if _attach_side.length_squared() < 0.01:
 			_attach_side = Vector3.RIGHT

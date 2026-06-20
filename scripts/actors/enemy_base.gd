@@ -30,6 +30,9 @@ var ai_profile: EnemyAIProfile
 ## 小队配置，全部来自 squad_ai.csv
 var squad_profile: SquadAIProfile
 
+## 状态灯配置查找表，全部来自 enemy_state_lamps.csv
+var state_lamp_lookup: Dictionary = {}
+
 # ============================================================
 # 运行时
 # ============================================================
@@ -67,6 +70,9 @@ var _ai_state_name: String = ""
 var _last_tactic_name: String = ""
 var _last_sense_name: String = ""
 var _last_status_name: String = ""
+var _state_lamp: MeshInstance3D
+var _state_lamp_material: StandardMaterial3D
+var _lamp_timer: float = 0.0
 
 # ============================================================
 # 生命周期
@@ -82,6 +88,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_status_effects(delta)
+	_update_state_lamp(delta)
 	if hp <= 0.0:
 		return
 	_update_ai_layers(delta)
@@ -100,10 +107,11 @@ func _physics_process(delta: float) -> void:
 # 初始化
 # ============================================================
 
-func setup(enemy_data: EnemyData, ai_profile_data: EnemyAIProfile, squad_profile_data: SquadAIProfile, tank_ref: TankController, projectile_root: Node3D) -> void:
+func setup(enemy_data: EnemyData, ai_profile_data: EnemyAIProfile, squad_profile_data: SquadAIProfile, tank_ref: TankController, projectile_root: Node3D, lamp_lookup_data: Dictionary = {}) -> void:
 	data = enemy_data
 	ai_profile = ai_profile_data
 	squad_profile = squad_profile_data
+	state_lamp_lookup = lamp_lookup_data
 	tank = tank_ref
 	projectile_container = projectile_root
 	hp = data.hp
@@ -121,6 +129,21 @@ func _build_runtime_nodes() -> void:
 		ProceduralVisuals.add_box(self, "Visual", Vector3(1.2, 0.7, 1.2), Vector3(0.0, 0.45, 0.0), Color(0.65, 0.14, 0.12))
 	if not has_node("CollisionShape3D"):
 		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(1.2, 0.8, 1.2), Vector3(0.0, 0.45, 0.0))
+	_build_state_lamp()
+
+
+func _build_state_lamp() -> void:
+	if has_node("StateLamp"):
+		_state_lamp = get_node("StateLamp") as MeshInstance3D
+		_state_lamp_material = _state_lamp.material_override as StandardMaterial3D
+		return
+	_state_lamp = ProceduralVisuals.add_cylinder(self, "StateLamp", 0.14, 0.08, Vector3(0.0, 1.05, -0.32), Color(0.25, 0.55, 0.45), 12)
+	_state_lamp_material = StandardMaterial3D.new()
+	_state_lamp_material.albedo_color = Color(0.25, 0.55, 0.45)
+	_state_lamp_material.emission_enabled = true
+	_state_lamp_material.emission = Color(0.25, 0.55, 0.45)
+	_state_lamp_material.emission_energy_multiplier = 0.7
+	_state_lamp.material_override = _state_lamp_material
 
 
 func _build_ai_state_chart() -> void:
@@ -287,6 +310,34 @@ func _update_ai_layers(delta: float) -> void:
 		emit_signal("ai_state_changed", tactic)
 
 
+func _update_state_lamp(delta: float) -> void:
+	if _state_lamp == null or _state_lamp_material == null:
+		return
+	_lamp_timer += delta
+	var lamp_id := _get_current_lamp_id()
+	var lamp_data := state_lamp_lookup.get(lamp_id, state_lamp_lookup.get("idle", null)) as EnemyStateLampData
+	if lamp_data == null:
+		return
+	var blink := 1.0
+	if lamp_data.blink_speed > 0.0:
+		blink = 0.42 + 0.58 * absf(sin(_lamp_timer * lamp_data.blink_speed * TAU))
+	var color := lamp_data.color * blink
+	_state_lamp_material.albedo_color = color
+	_state_lamp_material.emission = lamp_data.color
+	_state_lamp_material.emission_energy_multiplier = lamp_data.emission * blink
+	_state_lamp.scale = Vector3.ONE * lerpf(0.78, 1.18, blink)
+
+
+func _get_current_lamp_id() -> String:
+	if hp <= 0.0:
+		return "dead"
+	if stun_timer > 0.0:
+		return "disabled"
+	if blackboard == null or blackboard.lamp_state == "":
+		return "idle"
+	return blackboard.lamp_state
+
+
 func _send_sense_event() -> void:
 	var next_sense := "lost"
 	if blackboard.target_visible:
@@ -430,5 +481,8 @@ func get_fire_control_signature() -> Dictionary:
 		"threat": data.threat if data != null else 1.0,
 		"attached": false,
 		"hp_ratio": hp / maxf(data.hp, 0.01) if data != null else 1.0,
-		"ai_state": _ai_state_name
+		"ai_state": _ai_state_name,
+		"lamp_state": _get_current_lamp_id(),
+		"squad_id": blackboard.squad_id,
+		"squad_role": blackboard.squad_role
 	}

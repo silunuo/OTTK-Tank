@@ -37,6 +37,7 @@ var gunner_panel: GunnerPanel
 var objective: ObjectiveBase
 var exit_area: Area3D
 var current_level_root: Node3D
+var enemy_state_lamps: Dictionary = {}
 
 # ============================================================
 # 运行时状态
@@ -124,6 +125,7 @@ func _on_loading_csv_state_entered() -> void:
 		_send_state_event(&"csv_load_failed")
 		return
 	if csv_registry.load_all():
+		enemy_state_lamps = csv_registry.make_enemy_state_lamp_map()
 		_refresh_level_ids()
 		_send_state_event(&"csv_loaded")
 	else:
@@ -456,13 +458,14 @@ func _spawn_enemy(enemy_id: String, squad_id: String, squad_role: String, spawn_
 			enemy = PatrolDrone.new()
 			enemy.name = "PatrolDrone"
 	var squad_profile := csv_registry.make_squad_ai_profile(squad_id)
-	enemy.setup(csv_registry.make_enemy_data(enemy_id), csv_registry.make_enemy_ai_profile(enemy_id), squad_profile, tank, projectile_container)
+	enemy.setup(csv_registry.make_enemy_data(enemy_id), csv_registry.make_enemy_ai_profile(enemy_id), squad_profile, tank, projectile_container, enemy_state_lamps)
 	enemy.set_squad_identity(squad_profile.squad_id, _resolve_squad_role(squad_role, squad_profile, spawn_index))
 	enemy_container.add_child(enemy)
 	enemy.global_position = position
 	enemy.rotation.y = rotation_y
 	enemy.died.connect(_on_enemy_died)
 	enemy.damage_taken.connect(_on_enemy_damage_taken)
+	enemy.ai_state_changed.connect(func(state_name: String) -> void: _on_enemy_ai_state_changed(enemy, state_name))
 
 
 func _resolve_squad_role(role_name: String, squad_profile: SquadAIProfile, spawn_index: int) -> String:
@@ -689,8 +692,12 @@ func _get_ammo_label(ammo_type: String) -> String:
 			return "AP"
 
 
-func _on_enemy_died(_enemy: EnemyBase) -> void:
+func _on_enemy_died(enemy: EnemyBase) -> void:
 	tank.energy = clampf(tank.energy + 8.0, 0.0, tank.balance_data.energy_max)
+	if audio_feedback != null:
+		audio_feedback.play_event("enemy_destroyed")
+	if gunner_panel != null:
+		gunner_panel.show_event("目标击毁: %s" % _get_hit_target_label(enemy), Color(1.0, 0.45, 0.08), 1.0)
 
 
 func _on_enemy_damage_taken(enemy: EnemyBase, amount: float, hp_before: float, hp_after: float, infusion: String) -> void:
@@ -698,6 +705,30 @@ func _on_enemy_damage_taken(enemy: EnemyBase, amount: float, hp_before: float, h
 		combat_feedback.call("show_enemy_damage", enemy, amount, hp_before, hp_after, infusion)
 	if gunner_panel != null:
 		gunner_panel.show_event("%s -%d HP %.0f" % [_get_hit_target_label(enemy), roundi(amount), hp_after], Color(1.0, 0.34, 0.08), 1.0)
+
+
+func _on_enemy_ai_state_changed(enemy: EnemyBase, state_name: String) -> void:
+	if enemy == null or not _is_state_active("Running"):
+		return
+	var state_id := state_name.to_lower()
+	match state_id:
+		"tracking", "approach":
+			_play_enemy_state_feedback("enemy_alert", "敌人锁定: %s" % _get_hit_target_label(enemy), Color(1.0, 0.18, 0.08))
+		"flank":
+			_play_enemy_state_feedback("enemy_alert", "敌人绕侧: %s" % _get_hit_target_label(enemy), Color(1.0, 0.42, 0.08))
+		"suppress", "attack", "pounce":
+			_play_enemy_state_feedback("enemy_attack_warning", "攻击预警: %s" % _get_hit_target_label(enemy), Color(1.0, 0.08, 0.02))
+		"retreat":
+			_play_enemy_state_feedback("enemy_retreat", "敌人撤退: %s" % _get_hit_target_label(enemy), Color(0.25, 0.68, 1.0))
+		"lost":
+			_play_enemy_state_feedback("enemy_lost", "目标丢失", Color(0.68, 0.72, 0.78), false)
+
+
+func _play_enemy_state_feedback(audio_id: String, text: String, color: Color, show_ui: bool = true) -> void:
+	if audio_feedback != null:
+		audio_feedback.play_event(audio_id)
+	if show_ui and gunner_panel != null:
+		gunner_panel.show_event(text, color, 0.9)
 
 
 func _on_objective_completed(reason: String) -> void:

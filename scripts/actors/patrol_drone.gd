@@ -31,6 +31,7 @@ func _build_runtime_nodes() -> void:
 		ProceduralVisuals.add_cylinder(visual, "Antenna", 0.04, 0.95, Vector3(0.58, 0.95, 0.55), Color(0.10, 0.12, 0.14), 8)
 	if not has_node("CollisionShape3D"):
 		ProceduralVisuals.add_box_collision(self, "CollisionShape3D", Vector3(2.05, 0.75, 2.55), Vector3(0.0, 0.38, 0.0))
+	_build_state_lamp()
 
 
 # ============================================================

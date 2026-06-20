@@ -113,7 +113,9 @@ func _scan_enemies() -> void:
 			"noise": noise,
 			"kind": str(signature.get("kind", "enemy")),
 			"attached": bool(signature.get("attached", false)),
-			"threat": float(signature.get("threat", 1.0))
+			"threat": float(signature.get("threat", 1.0)),
+			"ai_state": str(signature.get("ai_state", "")),
+			"lamp_state": str(signature.get("lamp_state", "idle"))
 		})
 
 
@@ -168,13 +170,14 @@ func _draw() -> void:
 		var point_size := float(point["size"])
 		var kind := str(point.get("kind", "enemy"))
 		var attached := bool(point["attached"])
+		var lamp_state := str(point.get("lamp_state", "idle"))
 		var center := Vector2(px, py)
 		var color := _get_point_color(kind, attached)
 		if kind == "spider":
 			_draw_spider_point(center, point_size, float(point["threat"]), color, attached)
 		else:
 			draw_circle(center, point_size * 0.5, color)
-			draw_arc(center, point_size * float(point["threat"]), 0.0, TAU, 24, Color(1.0, 0.12, 0.06, 0.45), 1.5)
+			draw_arc(center, point_size * float(point["threat"]), 0.0, TAU, 24, _get_ai_ring_color(lamp_state), 1.5)
 
 	if _obstruction_amount > 0.0:
 		var block_width := size.x * _obstruction_amount
@@ -188,6 +191,22 @@ func _get_point_color(kind: String, attached: bool) -> Color:
 	if kind == "spider":
 		return Color(1.0, 0.34, 0.03, 0.95) if attached else Color(1.0, 0.22, 0.04, 0.9)
 	return Color(1.0, 0.35, 0.05, 0.92) if attached else Color(1.0, 0.05, 0.02, 0.88)
+
+
+func _get_ai_ring_color(lamp_state: String) -> Color:
+	match lamp_state:
+		"search":
+			return Color(1.0, 0.74, 0.12, 0.42)
+		"flank":
+			return Color(1.0, 0.42, 0.05, 0.52)
+		"retreat", "regroup":
+			return Color(0.22, 0.72, 1.0, 0.45)
+		"attack", "attached":
+			return Color(1.0, 0.08, 0.02, 0.72)
+		"disabled":
+			return Color(0.85, 0.92, 1.0, 0.7)
+		_:
+			return Color(1.0, 0.12, 0.06, 0.45)
 
 
 ## 用六边点和脉冲圈表现蜘蛛威胁

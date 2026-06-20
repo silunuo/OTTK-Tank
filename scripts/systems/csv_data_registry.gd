@@ -393,5 +393,15 @@ func make_enemy_state_lamp(state_id: String) -> EnemyStateLampData:
 	return data
 
 
+## 从 CSV 生成状态灯查找表，敌人用它刷新模型上的状态提示灯
+func make_enemy_state_lamp_map() -> Dictionary:
+	var result := {}
+	for record in get_rows("enemy_state_lamps"):
+		var row := record as Dictionary
+		var state_id := get_string(row, "state_id", "idle")
+		result[state_id] = make_enemy_state_lamp(state_id)
+	return result
+
+
 func get_fault_row(component: String, level: int) -> Dictionary:
 	return get_row("fault", "%s:%d" % [component, level])
